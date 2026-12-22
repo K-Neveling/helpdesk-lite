@@ -23,7 +23,7 @@ Create these scripts in `package.json` with the first scaffold, then keep this l
 - Lint and format check: `npm run lint`
 - Type check: `npm run typecheck`
 - Build: `npm run build`
-- Apply migrations: `npm run migrate`
+- Apply migrations: `npm run migrate` (added with US-10)
 
 ## Structure
 - `src/routes/`: HTTP only (validation, status codes, calling services)
@@ -34,8 +34,8 @@ Create these scripts in `package.json` with the first scaffold, then keep this l
 ## How we work
 1. One story per branch and PR. Branch from up-to-date `main` as `feature/US-XX`; bug fixes use `hotfix/`.
 2. Explain the plan and what you are unsure about, then wait for approval before editing.
-3. Write failing tests from the acceptance criteria, error cases included, and show them failing. Wait for approval of the tests.
-4. Make the smallest change that passes, without changing the approved tests.
+3. Write failing tests from the acceptance criteria, error cases included, check they fail for the right reason, and commit them separately before the implementation.
+4. Make the smallest change that passes, without changing the committed tests.
 5. Run test, lint and typecheck, and show the output. Never claim something works without running it.
 6. Summarise what changed and what was tested.
 
