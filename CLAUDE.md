@@ -1,74 +1,51 @@
-# Claude Training Instructions
+# HelpDesk Lite
 
-You are working inside a SEng AI training devcontainer.
+A small support-ticket REST API, built one user story at a time in a SEng AI training dev container.
 
-## Purpose
+- Requirements: `docs/user-stories.md`
+- API contract, the source of truth for paths, fields and status codes: `docs/openapi.yaml`
+- Domain model and status workflow: `docs/data-model.md`
+- Decisions already made: `docs/adr/`
 
-HelpDesk Lite is a small support-ticket service. The product will be developed iteratively through well-defined user stories in docs/user-stories.md and the objective is to achieve a minimal viable product with acceptable, comprehensive testing implemented.
+## Stack
+- Node.js 22, TypeScript (strict), Fastify
+- PostgreSQL 17 through `pg`, plain parameterised SQL, numbered SQL migration files
+- The dev container provides `DATABASE_URL` and `TEST_DATABASE_URL`. Tests only ever use `TEST_DATABASE_URL`.
+- Vitest for tests, using Fastify's `inject()` for API tests
+- ESLint and Prettier
 
-## Boundaries
+## Commands
+Create these scripts in `package.json` with the first scaffold, then keep this list accurate.
 
-- Work only inside this repository.
-- Do not ask for or use production secrets.
-- Do not process PII or sensitive client data.
-- Do not attempt to access files outside the workspace.
-- Do not mount or request access to host folders such as home directories, SSH keys, cloud credentials, or personal files.
+- Install: `npm ci`
+- Run in development: `npm run dev`
+- Test: `npm test`
+- Lint and format check: `npm run lint`
+- Type check: `npm run typecheck`
+- Build: `npm run build`
+- Apply migrations: `npm run migrate`
 
-## Expected workflow
+## Structure
+- `src/routes/`: HTTP only (validation, status codes, calling services)
+- `src/services/`: business rules, including status transitions
+- `src/db/`: connection, migrations, queries
+- `test/unit/` and `test/integration/`
 
-1. Inspect the repository structure.
-2. Explain the intended change before editing.
-3. Make the smallest useful change.
-4. Run the relevant build or test command.
-5. Summarise what changed and what was tested.
+## How we work
+1. One story per branch and PR. Branch from up-to-date `main` as `feature/US-XX`; bug fixes use `hotfix/`.
+2. Explain the plan and what you are unsure about, then wait for approval before editing.
+3. Write failing tests from the acceptance criteria, error cases included, and show them failing. Wait for approval of the tests.
+4. Make the smallest change that passes, without changing the approved tests.
+5. Run test, lint and typecheck, and show the output. Never claim something works without running it.
+6. Summarise what changed and what was tested.
 
-### Branch strategy
+If the contract needs to change, say so first and update `docs/openapi.yaml` in the same PR.
 
-1. Feature branches should always base off from main/master/develop
-2. Feature branches will be prefixed with `feature/US-XX`, where XX is the story number
-3. Bugs found in production code must be fixed in a branch prefixed with `hotfix/`
-
-## Useful commands
-
-## Coding conventions and patterns
-
-## Test specification
-
-### Node.js
-
-```bash
-npm install
-npm test
-npm run build
-npm run lint
-```
-
-### Python
-
-```bash
-python --version
-pip --version
-pip install -r requirements.txt
-pytest
-python -m pytest
-```
-
-### .NET
-
-```bash
-dotnet restore
-dotnet build
-dotnet test
-dotnet run
-```
-
-### Java / Gradle
-
-```bash
-java --version
-gradle --version
-./gradlew build
-./gradlew test
-gradle build
-gradle test
-```
+## Never
+- Skip, disable or weaken tests, lint rules, type checks or security checks.
+- Change a test's expected result to match the code without asking.
+- Add a dependency without asking and saying why it is needed.
+- Change files unrelated to the current story.
+- Push, merge or open a PR without being asked.
+- Use secrets, personal data or client material in code, tests, config or prompts. Test emails use `example.com`.
+- Access files outside this repository.
