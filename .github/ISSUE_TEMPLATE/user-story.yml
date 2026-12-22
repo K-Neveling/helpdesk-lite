@@ -1,0 +1,36 @@
+name: User story
+description: A new HelpDesk Lite user story
+title: "US-XX: "
+labels: ["story"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      value: |
+        **As a** ...
+        **I want to** ...
+        **So that** ...
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Given / when / then. Each one should become a test.
+      value: |
+        - [ ] **Given** ..., **when** ..., **then** ...
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority (MoSCoW)
+      options: [Must, Should, Could]
+    validations:
+      required: true
+  - type: dropdown
+    id: estimate
+    attributes:
+      label: Estimate (points)
+      options: ["1", "2", "3", "5"]

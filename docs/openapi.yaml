@@ -1,0 +1,231 @@
+# =============================================================================
+# HelpDesk Lite – DRAFT API contract (v0.1)
+#
+# ⚠️  VERY INCOMPLETE ON PURPOSE. This is a starting point, not a spec.
+#
+# What's here:     a few must-have endpoints (US-01, US-02, US-03, US-10)
+#                  and the shared schemas they need.
+# What's missing:  most of the API – filtering (US-04), updates (US-05),
+#                  agents (US-06), assignment (US-07), status changes (US-08),
+#                  closing (US-09) and everything after that.
+#
+# Your job: extend it, change anything you disagree with, and record the
+# significant choices as ADRs in docs/adr/. Look for the "DESIGN DECISION"
+# comments – each one is an open question for you to answer.
+# =============================================================================
+openapi: 3.0.3
+info:
+  title: HelpDesk Lite API
+  version: 0.1.0-draft
+  description: >
+    Draft contract for HelpDesk Lite. Very incomplete – see the comments
+    at the top of this file.
+
+paths:
+  /tickets:
+    post:
+      summary: Raise a ticket (US-01)
+      operationId: createTicket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewTicket'
+      responses:
+        '201':
+          description: Ticket created
+          headers:
+            Location:
+              description: URL of the new ticket
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    get:
+      summary: List tickets (US-03)
+      operationId: listTickets
+      # DESIGN DECISION: page/pageSize, or cursor-based pagination?
+      # DESIGN DECISION: add the US-04 filters (status, priority, assigneeId) here.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: A page of tickets, newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TicketPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /tickets/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        # DESIGN DECISION: integer IDs or UUIDs? What does an invalid ID return?
+        schema:
+          type: string
+    get:
+      summary: View a single ticket (US-02)
+      operationId: getTicket
+      responses:
+        '200':
+          description: The ticket
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    # TODO: update ticket details (US-05). PATCH or PUT? Which fields?
+
+  # TODO: assignment (US-07) – a sub-resource like /tickets/{id}/assignee,
+  #       or a field on the ticket? Your call.
+  # TODO: status changes (US-08) and closing (US-09).
+  # TODO: /agents (US-06).
+
+  /health:
+    get:
+      summary: Health check (US-10)
+      operationId: health
+      responses:
+        '200':
+          description: Service and data store are up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        '503':
+          description: Data store unreachable
+
+components:
+  schemas:
+    Priority:
+      type: string
+      enum: [low, medium, high, urgent]
+
+    Status:
+      type: string
+      # The allowed transitions between these are described in data-model.md.
+      enum: [open, in_progress, resolved, closed]
+
+    NewTicket:
+      type: object
+      required: [title, description, requesterEmail]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+        requesterEmail:
+          type: string
+          format: email
+        priority:
+          $ref: '#/components/schemas/Priority'
+
+    Ticket:
+      type: object
+      # DESIGN DECISION: is the assignee an ID, or an embedded agent object?
+      # TODO: add the resolution and closedAt fields (US-09).
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        requesterEmail:
+          type: string
+          format: email
+        priority:
+          $ref: '#/components/schemas/Priority'
+        status:
+          $ref: '#/components/schemas/Status'
+        assigneeId:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    TicketPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ticket'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+
+    Error:
+      # Shared error shape for every 4xx/5xx (US-11).
+      # DESIGN DECISION: which error codes will you use? List them here.
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_FAILED
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  reason:
+                    type: string
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    # TODO: Conflict (409) and UnprocessableEntity (422) – needed from US-05 onwards.
