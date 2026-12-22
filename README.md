@@ -2,7 +2,29 @@
 
 Starter repo for the **Weapon of Choice: Agentic Software Engineering** course.
 
-HelpDesk Lite is a small support-ticket service. This repo has **docs only and no code**. You build the app in your own Weapon of Choice stack (language, framework, database and AI tool), starting from the [product brief](docs/product-brief.md) and the user stories in [`docs/user-stories.md`](docs/user-stories.md). The draft API contract and data model in `docs/` are **very incomplete on purpose**: extending them, and recording your design decisions as ADRs, is part of the course.
+HelpDesk Lite is a small support-ticket service. The starter came with **docs only and no code**; this repo now also has a minimal Node.js, TypeScript and Fastify scaffold (see [Run locally](#run-locally)). You build the app in your own Weapon of Choice stack (language, framework, database and AI tool), starting from the [product brief](docs/product-brief.md) and the user stories in [`docs/user-stories.md`](docs/user-stories.md). The draft API contract and data model in `docs/` are **very incomplete on purpose**: extending them, and recording your design decisions as ADRs, is part of the course.
+
+---
+
+## Run locally
+
+Open the repo in its dev container, or use Node.js 22.18 or later. No database is needed yet.
+
+```bash
+npm ci
+npm run dev
+```
+
+In a second terminal, `curl http://localhost:3000/health` should return `{"status":"ok"}`. Set `PORT` to use a different port.
+
+Run the same checks as CI:
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
 ---
 
