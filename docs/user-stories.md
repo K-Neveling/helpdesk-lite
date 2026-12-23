@@ -34,6 +34,8 @@ Run `scripts/seed-backlog.sh` to turn this file into GitHub issues on a project 
 | US-13 | Reopen a closed ticket | Should | 1 | Day 3 |
 | US-14 | Search tickets by keyword | Should | 2 | Day 3 |
 | US-15 | See a ticket's history | Should | 3 | Day 3 |
+| US-19 | Send a resolved ticket back with a reason | Should | 2 | Day 3, after US-15 |
+| US-20 | Suggest who should pick up a ticket | Should | 3 | Day 3, after US-15 |
 | US-16 | Attach files to a ticket | Could | 5 | Day 4 – Containerise and Deploy / FileVault |
 | US-17 | Sign in and act by role | Could | 5 | Day 4 – Security for Agentic Systems |
 | US-18 | Use the help desk from a web UI | Could | 5 | Day 4 – Frontend with Agents |
@@ -167,6 +169,7 @@ Run `scripts/seed-backlog.sh` to turn this file into GitHub issues on a project 
 - [ ] `PUT /tickets/{id}/status` with an allowed next status returns `200`, and `updatedAt` changes.
 - [ ] Any other transition (for example `open` → `closed`, or anything out of `closed`) returns `409` with a message naming the allowed next statuses.
 - [ ] A ticket can't move to `in_progress` without an assignee (`409`).
+- [ ] An `in_progress` ticket with no assignee can't move to `resolved` until someone is assigned (`409`). It can still move back to `open`. *(Added to the course story, see ADR 004.)*
 - [ ] There is a test for **every** allowed transition and at least three disallowed ones.
 
 **Estimate:** 3
@@ -215,6 +218,8 @@ Run `scripts/seed-backlog.sh` to turn this file into GitHub issues on a project 
 **Acceptance criteria**
 - [ ] Every 4xx and 5xx response uses one JSON shape, e.g. `{ "error": { "code": "VALIDATION_FAILED", "message": "...", "details": [...] } }`, as set out in the contract.
 - [ ] Validation errors list each field that failed and the reason.
+- [ ] An unknown or mistyped field or query parameter returns `400`, names the one that wasn't recognised and lists the names that are allowed. It is never ignored or guessed. *(Added to the course story, see ADR 003.)*
+- [ ] A request with several problems reports all of them at once. *(Added to the course story, see ADR 003.)*
 - [ ] Unexpected exceptions return `500` with a generic message. Stack traces and internals never reach the client, but they are logged.
 - [ ] Unknown routes return `404` in the same shape.
 
@@ -283,6 +288,43 @@ Run `scripts/seed-backlog.sh` to turn this file into GitHub issues on a project 
 - [ ] Events can't be edited or deleted through the API.
 
 **Estimate:** 3
+
+---
+
+### US-19: Send a resolved ticket back with a reason
+<!-- labels: story,should,workflow -->
+**As a** support agent
+**I want to** move a resolved ticket back to in progress and say why
+**So that** a fix that didn't work gets finished, and the next person knows what happened
+
+**Acceptance criteria**
+- [ ] `POST /tickets/{id}/rework` with a non-blank `reason` (max 2000 chars) moves a `resolved` ticket to `in_progress`, keeps its assignee and returns `200`.
+- [ ] A missing or blank reason returns `400`, and the ticket doesn't change.
+- [ ] Any status other than `resolved` returns `409`.
+- [ ] A `resolved` ticket with no assignee returns `409` until someone is assigned.
+- [ ] The reason is recorded in the ticket's history (US-15).
+- [ ] Setting `in_progress` on a `resolved` ticket through `PUT /tickets/{id}/status` still returns `409`, with a message pointing to `/rework`.
+
+**Estimate:** 2 · **Depends on:** US-15
+
+---
+
+### US-20: Suggest who should pick up a ticket
+<!-- labels: story,should,tickets,agents -->
+**As a** team lead
+**I want** a suggested agent for a ticket that needs an owner
+**So that** work is shared fairly and the new owner can carry on from where it was left
+
+**Acceptance criteria**
+- [ ] `GET /tickets/{id}/suggested-assignee` returns `200` with the agent who has the fewest open tickets (`open` plus `in_progress`). A tie goes to the lowest agent id.
+- [ ] The current assignee, or the most recent one if the ticket is unassigned, is never suggested.
+- [ ] If there is nobody to suggest, it returns `200` with `"agent": null`.
+- [ ] Asking for a suggestion never changes the ticket. The team lead confirms with `PUT /tickets/{id}/assignee`.
+- [ ] A `closed` ticket returns `409`, and an unknown ticket returns `404`.
+- [ ] `PUT /tickets/{id}/assignee` accepts an optional `handoverNote` (max 2000 chars), which is recorded in the history (US-15).
+- [ ] Reassigning an `in_progress` ticket keeps its status, details, comments and history, so the new assignee can continue the work.
+
+**Estimate:** 3 · **Depends on:** US-15, and US-12 for comments
 
 ---
 

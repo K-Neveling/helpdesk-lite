@@ -41,3 +41,14 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Asked:**    for the Node.js project to be set up
 **Got:**      a setup using SQLite, chosen for simplicity
 **Decision:** changed to PostgreSQL, and the dev container extended to run it as a second service. See ADR 002.
+
+## 2026-12-22 · Project scaffold
+**Asked:**    for a plan for the smallest working scaffold, then the build
+**Got:**      a plan that chose TypeScript 6 over 7, because the agent checked and found that typescript-eslint didn't support 7 yet
+**Decision:** approved with one change: require Node 22.18 or later, because the scaffold runs TypeScript directly. A second Claude session reviewing the plan caught this.
+**Lesson:**   having one session review another's plan caught a problem that the first one missed
+
+## 2026-12-23 · Ticket lifecycle design
+**Asked:**    for the API contract, data model and ticket rules
+**Got:**      rules that followed the stories, but let an in-progress ticket lose its owner and gave no way back from resolved
+**Decision:** changed. A ticket can't be resolved without an assignee. I added US-19 (send back with a reason) and US-20 (suggest the least busy agent, confirmed by the team lead). See ADR 004.
