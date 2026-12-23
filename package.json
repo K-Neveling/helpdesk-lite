@@ -11,7 +11,8 @@
     "test": "vitest run",
     "lint": "eslint . && prettier --check src test \"*.{js,json}\"",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "migrate": "node src/db/migrate.ts"
   },
   "dependencies": {
     "fastify": "^5.12.10",

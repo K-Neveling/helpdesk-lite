@@ -8,14 +8,26 @@ HelpDesk Lite is a small support-ticket service. The starter came with **docs on
 
 ## Run locally
 
-Open the repo in its dev container, or use Node.js 22.18 or later. No database is needed yet.
+Clone the repo and open it in its dev container. That starts PostgreSQL 17 and sets `DATABASE_URL` and `TEST_DATABASE_URL` for you. Then:
 
 ```bash
 npm ci
+npm run migrate
 npm run dev
 ```
 
-In a second terminal, `curl http://localhost:3000/health` should return `{"status":"ok"}`. Set `PORT` to use a different port.
+In a second terminal, `curl http://localhost:3000/health` should return `{"status":"ok"}`, or a `503` error if the database can't be reached. Set `PORT` to use a different port.
+
+`npm run migrate` applies any new files in `src/db/migrations/`. Run it again whenever you pull new ones: the app doesn't do it when it starts. It always runs from `src`, because `npm run build` doesn't copy `.sql` files to `dist`.
+
+**Without the dev container**, use Node.js 22.18 or later, create two empty PostgreSQL 17 databases, and set both variables yourself:
+
+```bash
+export DATABASE_URL=postgres://<user>:<password>@localhost:5432/helpdesk
+export TEST_DATABASE_URL=postgres://<user>:<password>@localhost:5432/helpdesk_test
+```
+
+Tests only use `TEST_DATABASE_URL`, and fail if it isn't set. They don't need `npm run migrate`: each test creates, migrates and removes its own schema.
 
 Run the same checks as CI:
 
