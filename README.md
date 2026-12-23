@@ -114,7 +114,7 @@ gh pr create --web                 # opens the PR form in the browser with the t
 | Priority | Meaning |
 |----------|---------|
 | `must` (US-01 to US-11) | MVP. Must work end to end with tests passing in CI |
-| `should` (US-12 to US-15) | Do these once the must-haves are done |
+| `should` (US-12 to US-15, US-19, US-20) | Do these once the must-haves are done |
 | `could` (US-16 to US-18) | Stretch work, linked to optional modules |
 
 **Keep these up to date as you go.**:
