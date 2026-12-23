@@ -1,4 +1,4 @@
-import { type AddressInfo, createServer, type Socket } from "node:net";
+import { type AddressInfo, connect, createServer, type Socket } from "node:net";
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -85,3 +85,59 @@ test("GET /health recovers after the database drops its connections", async () =
   const after = await app.inject({ method: "GET", url: "/health" });
   expect(after.statusCode).toBe(200);
 });
+
+/** Passes traffic to the real database until `freeze` is called. */
+async function startFreezableProxy(
+  databaseUrl: string,
+): Promise<{ url: string; freeze: () => void }> {
+  const target = new URL(databaseUrl);
+  const sockets = new Set<Socket>();
+  let frozen = false;
+  const server = createServer((client) => {
+    const database = connect(Number(target.port || 5432), target.hostname);
+    for (const [from, to] of [
+      [client, database],
+      [database, client],
+    ] as const) {
+      sockets.add(from);
+      from.on("error", () => {});
+      from.on("close", () => to.destroy());
+      from.on("data", (data) => {
+        if (!frozen) to.write(data);
+      });
+    }
+  });
+  await new Promise<void>((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve()),
+  );
+  onTestFinished(() => {
+    for (const socket of sockets) socket.destroy();
+    server.close();
+  });
+  const url = new URL(databaseUrl);
+  url.hostname = "127.0.0.1";
+  url.port = String((server.address() as AddressInfo).port);
+  return {
+    url: url.href,
+    freeze: () => {
+      frozen = true;
+    },
+  };
+}
+
+test("GET /health returns 503 promptly when the database hangs on an open connection", async () => {
+  const { url } = await createTestDatabase();
+  const proxy = await startFreezableProxy(url);
+  const { app, pool } = startApp(proxy.url);
+  const before = await app.inject({ method: "GET", url: "/health" });
+  expect(before.statusCode).toBe(200);
+  expect(pool.idleCount).toBe(1);
+
+  proxy.freeze();
+  const start = performance.now();
+  const response = await app.inject({ method: "GET", url: "/health" });
+
+  expect(response.statusCode).toBe(503);
+  expect(response.json()).toEqual(SERVICE_UNAVAILABLE);
+  expect(performance.now() - start).toBeLessThan(4000);
+}, 10_000);
