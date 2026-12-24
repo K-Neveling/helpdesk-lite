@@ -5,15 +5,17 @@ import { saveTicket, type Ticket } from "../../src/db/tickets.ts";
 import { inTransaction } from "../../src/db/transaction.ts";
 import { injectChecked } from "./helpers/contract.ts";
 import { createTestDatabase, runAsAdmin } from "./helpers/database.ts";
+import {
+  CLOSED_AT,
+  CREATED_AT,
+  insertTicket,
+  savedTickets,
+} from "./helpers/tickets.ts";
 
-const CREATED_AT = "2026-01-02T03:04:05.678Z";
 const NOW = "2026-01-05T06:07:08.901Z";
 const LATER = "2026-01-05T06:07:10.000Z";
-const CLOSED_AT = "2026-01-04T00:00:00.001Z";
 
 const RESOLUTION = "Replaced the fuser and cleaned tray 2.";
-
-type Status = "open" | "in_progress" | "resolved" | "closed";
 
 /** The app with one agent, and a clock that says NOW until it is changed. */
 async function startApp() {
@@ -39,34 +41,6 @@ async function startApp() {
   const getTicket = (id: number) =>
     injectChecked(app, { url: `/tickets/${id}` });
   return { pool, schema, clock, ada, close, getTicket };
-}
-
-async function insertTicket(
-  pool: Pool,
-  status: Status,
-  assigneeId: number | null = null,
-): Promise<number> {
-  const closed = status === "closed";
-  const result = await pool.query<{ id: number }>(
-    `INSERT INTO tickets
-       (title, description, requester_email, priority, status, assignee_id,
-        resolution, created_at, updated_at, closed_at)
-     VALUES ('Printer on fire', 'Smoke is coming out of tray 2.',
-             'requester@example.com', 'high', $1, $2, $3, $4, $4, $5)
-     RETURNING id`,
-    [
-      status,
-      assigneeId,
-      closed ? "Replaced the fuser." : null,
-      CREATED_AT,
-      closed ? CLOSED_AT : null,
-    ],
-  );
-  return result.rows[0]!.id;
-}
-
-async function savedTickets(pool: Pool): Promise<unknown[]> {
-  return (await pool.query("SELECT * FROM tickets ORDER BY id")).rows;
 }
 
 /**
