@@ -58,3 +58,9 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Got:**      passing tests, but two timeout problems. The second agent found that `/health` took 5 seconds to return 503 if the database hung on an open connection. My own review, with a separate Claude chat, found that `query_timeout` only stops the app waiting, so a slow write could still complete after we report a failure.
 **Decision:** changed both, each with a failing test first. The app's time limit was shortened, and PostgreSQL now cancels slow queries itself (`statement_timeout`).
 **Lesson:**   passing tests only cover the failures someone thought of. Each separate review found a problem that the earlier work had missed.
+
+## 2026-12-24 · US-11 consistent errors
+**Asked:**    for one error shape across the API and a test helper that checks responses against the contract, then a review by a second agent with fresh context
+**Got:**      a plan that also covered rare server-level errors, then passing tests with two gaps. The second agent found that a bad body sent to an unknown route returned 400 or 413, which hid the 404. My own review, with a separate Claude chat, found that a query or body schema without `additionalProperties: false` would silently ignore unknown names.
+**Decision:** changed. I cut the custom handling for invalid HTTP, oversized headers and requests during shutdown, to keep the change small enough to explain, and recorded them as known exceptions in ADR 003. Both gaps were fixed with failing tests first. The app now refuses to register a route with a loose schema.
+**Lesson:**   the unknown-route tests never sent a body, so they passed while the bug was there. If a rule depends on every later story remembering a setting, make the code enforce it.

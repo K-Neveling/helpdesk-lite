@@ -16,10 +16,16 @@ info:
       The error names each one and lists the names that are allowed.
     - A 400 response reports every problem found, not only the first.
     - Required text can't be empty or only spaces.
-    - Every 4xx and 5xx response uses the `Error` schema. As well as the
-      responses listed for each operation, the framework can return 404 for an
-      unknown route, 413 for a body that is too large, 415 for an unsupported
-      content type, and 500 for an unexpected failure.
+    - Every 4xx and 5xx response from the API uses the `Error` schema. As well
+      as the responses listed for each operation, any request can return 400
+      for a malformed URL, 404 for an unknown route, 413 for a body that is too
+      large, 415 for an unsupported content type, and 500 for an unexpected
+      failure.
+    - The exceptions are requests that the HTTP server turns away before the
+      API handles them: invalid HTTP, oversized or unfinished headers, a missing
+      `Host` header, an unsupported `Expect` header, and any request during
+      shutdown.
+      These don't use the `Error` schema. See docs/adr/003.
     - Timestamps are UTC in ISO 8601 format.
 servers:
   - url: http://localhost:3000
@@ -294,6 +300,8 @@ paths:
                   status:
                     type: string
                     enum: [ok]
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
 

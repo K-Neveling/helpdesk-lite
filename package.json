@@ -15,6 +15,8 @@
     "migrate": "node src/db/migrate.ts"
   },
   "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "fastify": "^5.12.10",
     "pg": "^8.23.1"
   },
@@ -26,6 +28,7 @@
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }
