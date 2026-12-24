@@ -111,3 +111,21 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Got:**      conflicts in `src/db/tickets.ts` and `src/routes/tickets.ts`. US-03 and US-06 had none, but these two stories both changed the same ticket files. Both had only added code there, so a trial merge by a separate Claude chat kept both sides and passed all 308 tests.
 **Decision:** merged US-04 first, then merged `main` into US-07, kept both sides and ran every check again before its PR. All 308 tests passed.
 **Lesson:**   choose parallel stories by the files they will change, not only by whether they depend on each other.
+
+## 2026-12-24 · CI security scans
+**Asked:**    for a dependency audit, a secret scan of the full Git history and Dependabot, with proof that each check can fail
+**Got:**      a plan that failed the audit at any severity, then a workflow tested against planted tokens and vulnerable packages. The proof showed that gitleaks skips merge commits by default, so a token added only in a merge got through.
+**Decision:** changed. After reviewing the plan with a separate Claude chat, I set the audit to high and above, because `main` is protected for admins too and a moderate advisory with no fix could block every PR. The downside is that moderate advisories only show in the log. Claude added merge commits to the secret scan.
+**Lesson:**   test that a gate fails, not only that it passes. A scan that skips commits looks the same as one that finds nothing.
+
+## 2026-12-24 · US-05 update ticket details
+**Asked:**    for the update endpoint, using the lifecycle pattern from US-07
+**Got:**      a plan in which Claude had tried an empty update first. It returned 400, but with an unclear reason, "must NOT have fewer than 1 properties". After the build, a second agent with fresh context tried 22 deliberate bugs, and the tests caught 20.
+**Decision:** approved a clearer reason, "must have at least one field". No tests were added for the two bugs that survived: the contract sets no limit on descriptions, and another test already covers the query parameter rule.
+**Lesson:**   a shared pattern keeps later stories small. The service change was 21 lines, and the review found no real problems.
+
+## 2026-12-24 · US-08 change a ticket's status
+**Asked:**    for the status endpoint, using the lifecycle pattern from US-07, with a test for every allowed and rejected change
+**Got:**      a plan that spotted a trap in the obvious error message. Assigning an `open` ticket already moves it to `in_progress`, so telling someone to assign it first and then retry would lead to a second 409. After the build, a second agent with fresh context tried 15 deliberate bugs in the rules, and the tests caught all of them.
+**Decision:** approved a message that only says to assign an agent. I chose to build in the main checkout after US-05 was merged, not in the new worktree that Claude recommended. The test helpers were copied for now, and sharing them will be a separate refactor PR.
+**Lesson:**   follow an error message's advice through to the end. It can be true and still lead to another error.

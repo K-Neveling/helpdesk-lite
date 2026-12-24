@@ -1,7 +1,12 @@
 import type { Pool, PoolClient } from "pg";
 import type { Clock } from "../clock.ts";
 import { findAgent } from "../db/agents.ts";
-import { findTicketForUpdate, saveTicket, type Ticket } from "../db/tickets.ts";
+import {
+  findTicketForUpdate,
+  saveTicket,
+  type Status,
+  type Ticket,
+} from "../db/tickets.ts";
 import { inTransaction } from "../db/transaction.ts";
 import { ApiError } from "../errors.ts";
 import { ticketNotFound } from "./tickets.ts";
@@ -63,6 +68,57 @@ export async function assignTicket(
       updatedAt: clock(),
     });
   });
+}
+
+/** Closing isn't here, because it needs a resolution and its own endpoint. */
+const NEXT_STATUSES: Record<"open" | "in_progress", Status[]> = {
+  open: ["in_progress"],
+  in_progress: ["open", "resolved"],
+};
+
+export async function changeTicketStatus(
+  pool: Pool,
+  clock: Clock,
+  id: number,
+  status: Status,
+): Promise<Ticket> {
+  return inTransaction(pool, async (client) => {
+    const ticket = await lockTicket(client, id);
+    checkStatusChange(ticket, status);
+    // Read the clock after the lock, so a request that waited gets the later time.
+    return saveTicket(client, { ...ticket, status, updatedAt: clock() });
+  });
+}
+
+/** Throws if the ticket can't move to this status. */
+function checkStatusChange(ticket: Ticket, to: Status): void {
+  const from = ticket.status;
+  if (from === "closed") {
+    throw new ApiError(
+      "TICKET_CLOSED",
+      "A closed ticket can't change status. Allowed next statuses: none.",
+    );
+  }
+  if (from === "resolved") {
+    throw new ApiError(
+      "INVALID_STATUS_CHANGE",
+      "A resolved ticket can only be closed, with a resolution, through POST /tickets/{id}/close. Allowed next statuses: closed.",
+    );
+  }
+  const allowed = NEXT_STATUSES[from];
+  if (!allowed.includes(to)) {
+    throw new ApiError(
+      "INVALID_STATUS_CHANGE",
+      `A ticket can't move from ${from} to ${to}. Allowed next statuses: ${allowed.join(", ")}.`,
+    );
+  }
+  // Only moving back to open is allowed without an assignee.
+  if (to !== "open" && ticket.assigneeId === null) {
+    throw new ApiError(
+      "ASSIGNEE_REQUIRED",
+      `A ticket can't be ${to} without an assignee. Assign an agent to it.`,
+    );
+  }
 }
 
 /** Makes any other change to the ticket wait until this transaction ends. */
