@@ -76,3 +76,9 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Got:**      a plan in which Claude had tried the obvious schema first, a digits-only text rule combined with an integer rule (`allOf`). It rejected `0x10`, but also converted it to 16. The second check, which lists the problems, then found nothing wrong, so the client would have got a 400 with no explanation.
 **Decision:** approved Claude's alternative: the ID stays as text while it is checked, with one rule for format and range, and the route converts it afterwards.
 **Lesson:**   test the reason an error gives, not only its status code. A test for 400 alone would have passed.
+
+## 2026-12-24 · US-06 manage support agents
+**Asked:**    for the agent endpoints, a safe answer when two people add the same email at once, and a guard that refuses any `:id` route without the shared ID schema
+**Got:**      a plan that found two problems before any code was written. The guard would break an existing test helper, and a 6,000-character email passed validation but was too big for the unique index, which would have caused a 500.
+**Decision:** approved both fixes: a renamed test parameter and a 254-character email limit in the contract. I also asked for agents to be ordered by lower-case name, so the order doesn't depend on the database's language settings. Claude found that `lower(name)` alone still does, and added a fixed collation. A second agent with fresh context then found that no test proved the order by id for agents with the same name, so one was added.
+**Lesson:**   break the code on purpose to check that a test fails. The ordering test passed even with the id rule removed.
