@@ -205,6 +205,9 @@ function explain({ keyword, params, schema, message }: ErrorObject): string {
     case "minLength":
       if (params.limit === 1) return NOT_BLANK;
       break;
+    case "minProperties":
+      if (params.limit === 1) return "must have at least one field";
+      break;
     case "pattern":
       if (params.pattern === NOT_BLANK_PATTERN) return NOT_BLANK;
       break;
