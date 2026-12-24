@@ -272,3 +272,32 @@ test("names the filters in the allowed parameters", async () => {
     ],
   ]);
 });
+
+test("combines assigneeId=none with a priority", async () => {
+  const { addAgent, addTicket, expectListed } = await startApp();
+  const ada = await addAgent("ada");
+  const match = await addTicket({ priority: "urgent" });
+  await addTicket({ priority: "low" });
+  await addTicket({ priority: "urgent", assigneeId: ada });
+
+  await expectListed("?priority=urgent&assigneeId=none", [match]);
+});
+
+test("lists filtered tickets newest first, whatever their priority", async () => {
+  const { addTicket, expectListed } = await startApp();
+  const ids: number[] = [];
+  for (const priority of ["medium", "urgent", "low", "high"]) {
+    ids.unshift(await addTicket({ priority }));
+  }
+
+  await expectListed("?status=open", ids);
+});
+
+test.each([" ", " 5", "5\n", "+5", " none"])(
+  "rejects an assigneeId with extra characters: %j",
+  async (assigneeId) => {
+    await expectRejected(`?assigneeId=${encodeURIComponent(assigneeId)}`, [
+      ["assigneeId", INVALID_ASSIGNEE],
+    ]);
+  },
+);
