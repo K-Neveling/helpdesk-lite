@@ -82,3 +82,14 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Got:**      a plan that found two problems before any code was written. The guard would break an existing test helper, and a 6,000-character email passed validation but was too big for the unique index, which would have caused a 500.
 **Decision:** approved both fixes: a renamed test parameter and a 254-character email limit in the contract. I also asked for agents to be ordered by lower-case name, so the order doesn't depend on the database's language settings. Claude found that `lower(name)` alone still does, and added a fixed collation. A second agent with fresh context then found that no test proved the order by id for agents with the same name, so one was added.
 **Lesson:**   break the code on purpose to check that a test fails. The ordering test passed even with the id rule removed.
+
+## 2026-12-24 · US-03 list tickets
+**Asked:**    for a paginated list where `page` and `pageSize` only accept plain whole numbers, built while another session worked on US-06
+**Got:**      a plan in which Claude had tried the contract's integer rule first. It accepted `0x10` as 16, `1e1` as 10 and `007` as 7. The same check showed that `?page=1&page=2` was rejected with a misleading reason, "must be a string".
+**Decision:** approved reusing the text rule from US-02 for both parameters, and a clearer reason, "must be given only once". The US-04 filters were kept out.
+**Lesson:**   copying a contract's type into the validation doesn't make it as strict as it looks. Try odd values before building.
+
+## 2026-12-24 · US-03 and US-06 in parallel
+**Asked:**    for the two stories to be built at the same time by two Claude sessions, each in its own Git worktree. The US-03 session was told to keep changes to shared files small and leave this log alone.
+**Got:**      two separate branches that both changed `src/validation.ts` and `docs/openapi.yaml`. A trial merge by a separate Claude chat had no conflicts, and all 223 tests passed.
+**Decision:** merged US-06 first, then merged `main` into US-03 and ran every check again before its PR. The result was the same: no conflicts and 223 tests passed.
