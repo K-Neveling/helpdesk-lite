@@ -1,15 +1,16 @@
-import type { Pool } from "pg";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { buildApp } from "../../src/app.ts";
 import { injectChecked } from "./helpers/contract.ts";
-import { createTestDatabase, runAsAdmin } from "./helpers/database.ts";
+import { createTestDatabase, whileLocked } from "./helpers/database.ts";
+import {
+  CLOSED_AT,
+  CREATED_AT,
+  insertTicket,
+  savedTickets,
+} from "./helpers/tickets.ts";
 
-const CREATED_AT = "2026-01-02T03:04:05.678Z";
 const NOW = "2026-01-05T06:07:08.901Z";
 const LATER = "2026-01-05T06:07:10.000Z";
-const CLOSED_AT = "2026-01-04T00:00:00.001Z";
-
-type Status = "open" | "in_progress" | "resolved" | "closed";
 
 /** The app with two agents, and a clock that says NOW until it is changed. */
 async function startApp() {
@@ -35,71 +36,6 @@ async function startApp() {
   const getTicket = (id: number) =>
     injectChecked(app, { url: `/tickets/${id}` });
   return { pool, schema, clock, ada, bo, assign, getTicket };
-}
-
-async function insertTicket(
-  pool: Pool,
-  status: Status,
-  assigneeId: number | null = null,
-): Promise<number> {
-  const closed = status === "closed";
-  const result = await pool.query<{ id: number }>(
-    `INSERT INTO tickets
-       (title, description, requester_email, priority, status, assignee_id,
-        resolution, created_at, updated_at, closed_at)
-     VALUES ('Printer on fire', 'Smoke is coming out of tray 2.',
-             'requester@example.com', 'high', $1, $2, $3, $4, $4, $5)
-     RETURNING id`,
-    [
-      status,
-      assigneeId,
-      closed ? "Replaced the fuser." : null,
-      CREATED_AT,
-      closed ? CLOSED_AT : null,
-    ],
-  );
-  return result.rows[0]!.id;
-}
-
-async function savedTickets(pool: Pool): Promise<unknown[]> {
-  return (await pool.query("SELECT * FROM tickets ORDER BY id")).rows;
-}
-
-/**
- * Runs `sql` on the ticket in another transaction, sends the request, and
- * commits only once the request is waiting for the ticket's lock.
- */
-async function whileLocked<T>(
-  { pool, schema }: { pool: Pool; schema: string },
-  sql: string,
-  values: unknown[],
-  send: () => Promise<T>,
-  beforeCommit: () => void = () => {},
-): Promise<T> {
-  const other = await pool.connect();
-  try {
-    await other.query("BEGIN");
-    await other.query(sql, values);
-    const [response] = await Promise.all([
-      send(),
-      vi
-        .waitFor(async () => {
-          const waiting = await runAsAdmin(
-            "SELECT 1 FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'",
-            [schema],
-          );
-          expect(waiting.rowCount).toBe(1);
-        })
-        .then(() => {
-          beforeCommit();
-          return other.query("COMMIT");
-        }),
-    ]);
-    return response;
-  } finally {
-    // Closes the connection, so a failed test can't leave the lock held.
-    other.release(true);
-  }
 }
 
 test("assigns a ticket and returns it", async () => {

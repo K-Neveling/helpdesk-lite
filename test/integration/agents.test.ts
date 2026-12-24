@@ -1,8 +1,8 @@
 import type { Pool } from "pg";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { buildApp } from "../../src/app.ts";
 import { injectChecked } from "./helpers/contract.ts";
-import { createTestDatabase, runAsAdmin } from "./helpers/database.ts";
+import { createTestDatabase, whileLocked } from "./helpers/database.ts";
 
 const NOW = "2026-01-02T03:04:05.678Z";
 const VALID_AGENT = { name: "Ada Lovelace", email: "ada@example.com" };
@@ -141,35 +141,17 @@ test("two requests at once with the same email give one 201 and one 409", async 
 // Forces the overlap that the test above leaves to timing.
 test("a request that waits for another insert of the same email returns 409", async () => {
   const { pool, schema, postAgent } = await startApp();
-  const other = await pool.connect();
-  try {
-    await other.query("BEGIN");
-    await other.query(
-      "INSERT INTO agents (name, email, created_at) VALUES ('Ada', $1, $2)",
-      [VALID_AGENT.email, NOW],
-    );
 
-    const request = postAgent(VALID_AGENT);
-    const [response] = await Promise.all([
-      request,
-      vi
-        .waitFor(async () => {
-          const waiting = await runAsAdmin(
-            "SELECT 1 FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'",
-            [schema],
-          );
-          expect(waiting.rowCount).toBe(1);
-        })
-        .then(() => other.query("COMMIT")),
-    ]);
+  const response = await whileLocked(
+    { pool, schema },
+    "INSERT INTO agents (name, email, created_at) VALUES ('Ada', $1, $2)",
+    [VALID_AGENT.email, NOW],
+    () => postAgent(VALID_AGENT),
+  );
 
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toEqual(EMAIL_IN_USE);
-    expect(await savedEmails(pool)).toEqual([VALID_AGENT.email]);
-  } finally {
-    // Closes the connection, so a failed test can't leave the insert open.
-    other.release(true);
-  }
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toEqual(EMAIL_IN_USE);
+  expect(await savedEmails(pool)).toEqual([VALID_AGENT.email]);
 });
 
 test.each(["name", "email"])("rejects a missing %s", async (field) => {

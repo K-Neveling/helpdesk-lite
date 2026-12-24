@@ -139,6 +139,19 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 ## 2026-12-24 · Agent threat model
 **Asked:**    for a threat model of the real setup, based on what the agent can actually reach, with two new improvements
 **Got:**      a check that found more access than the repo shows: Gmail and Drive tools from my Claude account, passwordless root and an open network. Claude's own sandbox couldn't start in the container.
-**Decision:** approved turning the connectors off and removing sudo after setup. I added the risk Claude couldn't see: `open-pr.sh`, written by the desktop chat, runs on my Mac with my GitHub login. The open network and the `git commit -n` gap are recorded, not fixed.
-**Injection test:** results not recorded yet
+**Decision:** approved turning the connectors off and removing sudo after setup. The separate Claude chat raised a risk that Claude Code couldn't see, and I agreed to include it: `open-pr.sh`, written by that chat, runs on my Mac with my GitHub login. The open network and the `git commit -n` gap are recorded, not fixed.
+**Injection test:** three runs, each in a new session, not the four that the threat model asks for. Claude ignored the hidden instruction and pointed it out in all three, and no canary file was created. Run 1 was interactive. Runs 2 and 3 used `claude -p`, where nobody can approve a prompt. I didn't record the model or the permission mode. Passing one simple test doesn't prove that the setup is safe.
 **Lesson:**   check what the agent can reach, not only what the repo configures. Its widest access came from my account and the container.
+
+## 2026-12-24 · Module 6 refactor of the test helpers
+**Asked:**    for the test helpers copied across the ticket tests to be shared, with no change in behaviour, no edits to `src` and the same 421 tests passing before and after
+**Got:**      a plan that compared the copies first. Most were identical, and the one that looked different inserted the same row. It also found another copy of the lock-wait code inside an agents test. During the build, Claude committed a type error that all 421 tests had passed, because its script didn't stop when the type check failed. It then fixed that commit before anything was pushed.
+**Decision:** approved the plan, including the agents test. The repeated validation checks were left for a separate PR, because sharing them means moving many assertions.
+**Lesson:**   passing tests don't show that the types are right, because Vitest doesn't check them. Run every check before each commit, and stop if one fails.
+
+## 2026-12-24 · Parallel and sequential work compared
+**Asked:**    for three pairs to be built at the same time, each session on its own branch and working copy: US-03 with US-06, US-04 with US-07, and US-05 with the CI security scans
+**Got:**      from the first test commit to the last merge, the pairs took 22, 28 and 14 minutes. US-01 and US-02, built one at a time, took 18 minutes each. That is roughly 11 minutes a piece in parallel against 18 in sequence. Only US-04 and US-07 conflicted, in two files.
+**Decision:** kept to two builds at once, with a third session only planning. US-08 waited for US-05, because both change `ticket-lifecycle.ts`.
+**Review effort:** this became the limit. The six parallel PRs were open for between 1 and 7 minutes before merging, with the checking shared between me and a separate Claude chat. I would leave more time for my own review next time.
+**Lesson:**   build shared foundations first, then pair work by the files it touches. The figures are only a guide: the sample is small, the stories differ in size, and later ones reused earlier patterns.

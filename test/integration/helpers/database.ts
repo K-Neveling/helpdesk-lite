@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { onTestFinished } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 import { migrate } from "../../../src/db/migrate.ts";
 import { createPool } from "../../../src/db/pool.ts";
 
@@ -60,4 +60,41 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const database = await createEmptyDatabase();
   await migrate(database.url);
   return database;
+}
+
+/**
+ * Runs `sql` in another transaction, sends the request, and commits only once
+ * the request is waiting for a lock that the transaction holds.
+ */
+export async function whileLocked<T>(
+  { pool, schema }: { pool: pg.Pool; schema: string },
+  sql: string,
+  values: unknown[],
+  send: () => Promise<T>,
+  beforeCommit: () => void = () => {},
+): Promise<T> {
+  const other = await pool.connect();
+  try {
+    await other.query("BEGIN");
+    await other.query(sql, values);
+    const [response] = await Promise.all([
+      send(),
+      vi
+        .waitFor(async () => {
+          const waiting = await runAsAdmin(
+            "SELECT 1 FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'",
+            [schema],
+          );
+          expect(waiting.rowCount).toBe(1);
+        })
+        .then(() => {
+          beforeCommit();
+          return other.query("COMMIT");
+        }),
+    ]);
+    return response;
+  } finally {
+    // Closes the connection, so a failed test can't leave the lock held.
+    other.release(true);
+  }
 }
