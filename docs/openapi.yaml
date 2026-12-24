@@ -15,7 +15,8 @@ info:
     - Unknown body fields and unknown query parameters are rejected with 400.
       The error names each one and lists the names that are allowed.
     - A 400 response reports every problem found, not only the first.
-    - Required text can't be empty or only spaces.
+    - Required text can't be empty or only spaces, and can't contain a NUL
+      character (`\u0000`).
     - Every 4xx and 5xx response from the API uses the `Error` schema. As well
       as the responses listed for each operation, any request can return 400
       for a malformed URL, 404 for an unknown route, 413 for a body that is too

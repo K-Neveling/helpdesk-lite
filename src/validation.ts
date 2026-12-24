@@ -21,6 +21,22 @@ const textAjv = new Ajv({ ...OPTIONS, coerceTypes: true });
 addFormats.default(bodyAjv);
 addFormats.default(textAjv);
 
+const NOT_BLANK_PATTERN = "\\S";
+// PostgreSQL text can't hold this character, so saving it would fail.
+const NUL_PATTERN = "\\u0000";
+
+/** The schema for every required text field, except emails and fixed lists. */
+export function requiredText(maxLength?: number) {
+  return {
+    type: "string",
+    minLength: 1,
+    ...(maxLength !== undefined && { maxLength }),
+    pattern: NOT_BLANK_PATTERN,
+    // Without the type, this would also reject every value that isn't text.
+    not: { type: "string", pattern: NUL_PATTERN },
+  };
+}
+
 /** Replaces Fastify's defaults, which drop unknown fields and convert types. */
 export function useStrictValidation(app: FastifyInstance): void {
   app.setValidatorCompiler(({ schema, httpPart }) =>
@@ -104,7 +120,7 @@ function allowedNames(error: ErrorObject, part: RequestPart): string {
     : `No ${kind} are allowed`;
 }
 
-function explain({ keyword, params, message }: ErrorObject): string {
+function explain({ keyword, params, schema, message }: ErrorObject): string {
   switch (keyword) {
     case "type":
       return `must be ${TYPE_NAMES[params.type] ?? params.type}`;
@@ -122,7 +138,12 @@ function explain({ keyword, params, message }: ErrorObject): string {
       if (params.limit === 1) return NOT_BLANK;
       break;
     case "pattern":
-      if (params.pattern === "\\S") return NOT_BLANK;
+      if (params.pattern === NOT_BLANK_PATTERN) return NOT_BLANK;
+      break;
+    case "not":
+      if ((schema as { pattern?: unknown }).pattern === NUL_PATTERN) {
+        return "must not contain a NUL character";
+      }
       break;
   }
   return message ?? "is not valid";
