@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { expect, onTestFinished, test } from "vitest";
 import { buildApp } from "../../src/app.ts";
 import { createPool } from "../../src/db/pool.ts";
+import { injectChecked } from "./helpers/contract.ts";
 import { createTestDatabase } from "./helpers/database.ts";
 
 const CREATED_AT = new Date("2026-01-02T03:04:05.678Z");
@@ -161,7 +162,7 @@ test.each([
   },
 );
 
-// Database level only. US-02 adds the same check through GET /tickets/{id}.
+// Database level only. The next test checks the same thing through the API.
 test("a ticket is still stored after the app closes and a new one starts", async () => {
   const { url } = await createTestDatabase();
   const firstPool = createPool(url);
@@ -183,4 +184,33 @@ test("a ticket is still stored after the app closes and a new one starts", async
   expect(result.rows).toEqual([
     { id: ticketId, title: "Printer on fire", created_at: CREATED_AT },
   ]);
+});
+
+test("a ticket created through the API is still returned after the app restarts", async () => {
+  const { url } = await createTestDatabase();
+  const firstPool = createPool(url);
+  const firstApp = buildApp(firstPool);
+  onTestFinished(() => firstApp.close());
+  const created = await injectChecked(firstApp, {
+    method: "POST",
+    url: "/tickets",
+    payload: {
+      title: "Printer on fire",
+      description: "Smoke is coming out of tray 2.",
+      requesterEmail: "requester@example.com",
+    },
+  });
+  expect(created.statusCode).toBe(201);
+
+  await firstApp.close();
+  expect(firstPool.ended).toBe(true);
+
+  const secondApp = buildApp(createPool(url));
+  onTestFinished(() => secondApp.close());
+  const response = await injectChecked(secondApp, {
+    url: created.headers.location as string,
+  });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual(created.json());
 });

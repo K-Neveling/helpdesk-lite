@@ -70,3 +70,9 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Got:**      a plan that spotted that a NUL character would cause a 500, but expected each later story to copy the rule. The first shared helper then gave a false NUL error for values that aren't text, which a second agent with fresh context found.
 **Decision:** changed. After reviewing the plan with a separate Claude chat, I asked for one shared helper and one line in the contract. The false error was fixed with failing tests first.
 **Lesson:**   test shared helpers with the wrong type of value as well as bad text, because every later story inherits their mistakes.
+
+## 2026-12-24 · US-02 view a ticket
+**Asked:**    for the endpoint, plus one shared ID schema that only accepts plain whole numbers, so `0x10` and `1e1` return 400
+**Got:**      a plan in which Claude had tried the obvious schema first, a digits-only text rule combined with an integer rule (`allOf`). It rejected `0x10`, but also converted it to 16. The second check, which lists the problems, then found nothing wrong, so the client would have got a 400 with no explanation.
+**Decision:** approved Claude's alternative: the ID stays as text while it is checked, with one rule for format and range, and the route converts it afterwards.
+**Lesson:**   test the reason an error gives, not only its status code. A test for 400 alone would have passed.

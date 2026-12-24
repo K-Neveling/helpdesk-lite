@@ -1,8 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import type { Clock } from "../clock.ts";
-import { createTicket, type NewTicket } from "../services/tickets.ts";
-import { requiredText } from "../validation.ts";
+import {
+  createTicket,
+  getTicket,
+  type NewTicket,
+} from "../services/tickets.ts";
+import { ID_PARAMS, requiredText } from "../validation.ts";
 
 const NEW_TICKET_SCHEMA = {
   type: "object",
@@ -35,5 +39,11 @@ export function ticketRoutes(
         .header("location", `/tickets/${ticket.id}`)
         .send(ticket);
     },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    "/tickets/:id",
+    { schema: { params: ID_PARAMS } },
+    async (request) => getTicket(pool, Number(request.params.id)),
   );
 }

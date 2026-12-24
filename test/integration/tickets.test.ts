@@ -18,7 +18,9 @@ async function startApp() {
   onTestFinished(() => app.close());
   const postTicket = (payload: object) =>
     injectChecked(app, { method: "POST", url: "/tickets", payload });
-  return { pool, postTicket };
+  const getTicket = (id: number | string) =>
+    injectChecked(app, { url: `/tickets/${id}` });
+  return { pool, postTicket, getTicket };
 }
 
 async function countTickets(pool: Pool): Promise<number> {
@@ -252,4 +254,122 @@ test("gives each ticket its own Location", async () => {
 
   expect(second.headers.location).toBe(`/tickets/${second.json().id}`);
   expect(second.headers.location).not.toBe(first.headers.location);
+});
+
+test("returns a new ticket exactly as it was created", async () => {
+  const { postTicket, getTicket } = await startApp();
+  const created = await postTicket(VALID_TICKET);
+  await postTicket({ ...VALID_TICKET, title: "Another ticket" });
+
+  const response = await getTicket(created.json().id);
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual(created.json());
+});
+
+// Uses SQL because no endpoint can assign or close a ticket yet.
+test("returns every field of a closed, assigned ticket", async () => {
+  const { pool, getTicket } = await startApp();
+  const agent = await pool.query<{ id: number }>(
+    "INSERT INTO agents (name, email, created_at) VALUES ('Ada', 'ada@example.com', $1) RETURNING id",
+    [NOW],
+  );
+  const agentId = agent.rows[0]!.id;
+  const ticket = await pool.query<{ id: number }>(
+    `INSERT INTO tickets
+       (title, description, requester_email, priority, status, assignee_id,
+        resolution, created_at, updated_at, closed_at)
+     VALUES ($1, $2, $3, 'high', 'closed', $4, 'Replaced the fuser.', $5, $6, $7)
+     RETURNING id`,
+    [
+      VALID_TICKET.title,
+      VALID_TICKET.description,
+      VALID_TICKET.requesterEmail,
+      agentId,
+      NOW,
+      "2026-01-04T00:00:00.002Z",
+      "2026-01-03T00:00:00.001Z",
+    ],
+  );
+  const ticketId = ticket.rows[0]!.id;
+
+  const response = await getTicket(ticketId);
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toEqual({
+    ...VALID_TICKET,
+    id: ticketId,
+    priority: "high",
+    status: "closed",
+    assigneeId: agentId,
+    resolution: "Replaced the fuser.",
+    createdAt: NOW,
+    updatedAt: "2026-01-04T00:00:00.002Z",
+    closedAt: "2026-01-03T00:00:00.001Z",
+  });
+});
+
+test.each([999, 2147483647])(
+  "returns 404 for an id with no ticket: %s",
+  async (id) => {
+    const { postTicket, getTicket } = await startApp();
+    await postTicket(VALID_TICKET);
+
+    const response = await getTicket(id);
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({
+      error: {
+        code: "NOT_FOUND",
+        message: `There is no ticket with id ${id}.`,
+      },
+    });
+  },
+);
+
+const INVALID_ID = {
+  field: "id",
+  reason: "must be a whole number from 1 to 2147483647",
+};
+
+test.each([
+  "0x10",
+  "1e1",
+  "1.0",
+  "1.5",
+  "+5",
+  "-1",
+  "0",
+  "007",
+  "abc",
+  "",
+  " ",
+  " 5",
+  "5\n",
+  "2147483648",
+])("rejects an id that isn't a plain whole number in range: %j", async (id) => {
+  const { getTicket } = await startApp();
+
+  const response = await getTicket(encodeURIComponent(id));
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json().error).toMatchObject({
+    code: "VALIDATION_FAILED",
+    details: [INVALID_ID],
+  });
+});
+
+test("reports a bad id and an unknown query parameter together", async () => {
+  const { getTicket } = await startApp();
+
+  const response = await getTicket("0x10?x=1");
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json().error).toMatchObject({
+    code: "VALIDATION_FAILED",
+    details: [
+      INVALID_ID,
+      { field: "x", reason: "not recognised. No parameters are allowed" },
+    ],
+  });
 });

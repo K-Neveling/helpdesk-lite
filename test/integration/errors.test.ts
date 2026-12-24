@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyServerOptions } from "fastify";
 import { expect, onTestFinished, test } from "vitest";
 import { buildApp } from "../../src/app.ts";
 import { createPool } from "../../src/db/pool.ts";
+import { ApiError } from "../../src/errors.ts";
 import { expectErrorShape, injectChecked } from "./helpers/contract.ts";
 
 const WIDGET_BODY = {
@@ -343,3 +344,22 @@ test.each(["querystring", "body"])(
     ).toThrow(message);
   },
 );
+
+test.each([
+  ["NOT_FOUND", 404],
+  ["TICKET_CLOSED", 409],
+  ["INVALID_STATUS_CHANGE", 409],
+  ["ASSIGNEE_REQUIRED", 409],
+  ["EMAIL_IN_USE", 409],
+  ["UNKNOWN_AGENT", 422],
+] as const)("an ApiError with code %s returns %i", async (code, status) => {
+  const app = startApp();
+  app.get("/fails", async () => {
+    throw new ApiError(code, "A message for the client.");
+  });
+
+  const response = await app.inject("/fails");
+
+  expectError(response, status, code);
+  expect(response.json().error.message).toBe("A message for the client.");
+});
