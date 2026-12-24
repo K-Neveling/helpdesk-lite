@@ -64,25 +64,52 @@ export async function findTicket(
   return rows[0];
 }
 
+/** A filter that is undefined matches every ticket. */
+export interface TicketFilters {
+  status?: Status | undefined;
+  priority?: Priority | undefined;
+  /** Null matches only unassigned tickets. */
+  assigneeId?: number | null | undefined;
+}
+
+// Shared by the list and its total, so they always match the same tickets.
+const MATCHES_FILTERS = `
+  ($1::text IS NULL OR status = $1)
+  AND ($2::text IS NULL OR priority = $2)
+  AND ($3::integer IS NULL OR assignee_id = $3)
+  AND (NOT $4::boolean OR assignee_id IS NULL)`;
+
+/** The values for $1 to $4 in MATCHES_FILTERS. pg sends undefined as null. */
+function filterValues(filters: TicketFilters): unknown[] {
+  const { status, priority, assigneeId } = filters;
+  return [status, priority, assigneeId, assigneeId === null];
+}
+
 /** Newest first. The id decides the order of tickets created together. */
 export async function findTickets(
   pool: Pool,
+  filters: TicketFilters,
   limit: number,
   offset: number,
 ): Promise<Ticket[]> {
   const { rows } = await pool.query<Ticket>(
     `SELECT ${TICKET_COLUMNS} FROM tickets
+     WHERE ${MATCHES_FILTERS}
      ORDER BY created_at DESC, id DESC
-     LIMIT $1 OFFSET $2`,
-    [limit, offset],
+     LIMIT $5 OFFSET $6`,
+    [...filterValues(filters), limit, offset],
   );
   return rows;
 }
 
-export async function countTickets(pool: Pool): Promise<number> {
+export async function countTickets(
+  pool: Pool,
+  filters: TicketFilters,
+): Promise<number> {
   // PostgreSQL counts in bigint, which pg returns as text.
   const { rows } = await pool.query<{ total: string }>(
-    "SELECT count(*) AS total FROM tickets",
+    `SELECT count(*) AS total FROM tickets WHERE ${MATCHES_FILTERS}`,
+    filterValues(filters),
   );
   return Number(rows[0]!.total);
 }
