@@ -18,8 +18,6 @@ A small support-ticket REST API, built one user story at a time in a SEng AI tra
 - ESLint and Prettier
 
 ## Commands
-Create these scripts in `package.json` with the first scaffold, then keep this list accurate.
-
 - Install: `npm ci`
 - Run in development: `npm run dev`
 - Test: `npm test`
@@ -32,7 +30,8 @@ Create these scripts in `package.json` with the first scaffold, then keep this l
 - `src/routes/`: HTTP only (validation, status codes, calling services)
 - `src/services/`: business rules, including status transitions
 - `src/db/`: connection, migrations, queries
-- `test/unit/` and `test/integration/`
+- `test/integration/`: tests against a real database, with shared code in `helpers/`
+- `scripts/`: helper scripts that people run
 
 ## How we work
 1. One story per branch and PR. Branch from up-to-date `main` as `feature/US-XX`; bug fixes use `hotfix/`.

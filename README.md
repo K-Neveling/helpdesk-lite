@@ -1,14 +1,45 @@
-# HelpDesk Lite – starter
+# HelpDesk Lite
 
-Starter repo for the **Weapon of Choice: Agentic Software Engineering** course.
+A small support-ticket API. Someone raises a ticket, an agent works on it, and every ticket closes with a note saying what fixed it.
 
-HelpDesk Lite is a small support-ticket service. The starter came with **docs only and no code**; this repo now also has a minimal Node.js, TypeScript and Fastify scaffold (see [Run locally](#run-locally)). You build the app in your own Weapon of Choice stack (language, framework, database and AI tool), starting from the [product brief](docs/product-brief.md) and the user stories in [`docs/user-stories.md`](docs/user-stories.md). The draft API contract and data model in `docs/` are **very incomplete on purpose**: extending them, and recording your design decisions as ADRs, is part of the course.
+I built it for the Solirius **Weapon of Choice: Agentic Software Engineering** course, by directing AI coding agents. The agents wrote most of the code. I made the design decisions, approved each plan and reviewed the pull requests.
 
----
+**Stack:** Node.js 22, TypeScript, Fastify, PostgreSQL 17, Vitest
 
-## Run locally
+## What it does
 
-Clone the repo and open it in its dev container. That starts PostgreSQL 17 and sets `DATABASE_URL` and `TEST_DATABASE_URL` for you. Then:
+| Endpoint | What it's for |
+|---|---|
+| `POST /tickets` | Raise a ticket |
+| `GET /tickets` | List tickets, newest first, in pages. Filter by `status`, `priority` or `assigneeId` |
+| `GET /tickets/{id}` | View one ticket |
+| `PATCH /tickets/{id}` | Correct the title, description or priority |
+| `PUT /tickets/{id}/assignee` | Assign or unassign an agent |
+| `PUT /tickets/{id}/status` | Move the ticket through its workflow |
+| `POST /tickets/{id}/close` | Close it, with a resolution |
+| `POST /agents`, `GET /agents`, `GET /agents/{id}` | Add and view support staff, with how many open tickets each has |
+| `GET /health` | Check that the service can reach its database |
+
+Every request and response is described in the [API contract](docs/openapi.yaml).
+
+```mermaid
+stateDiagram-v2
+    [*] --> open
+    open --> in_progress : assign an agent
+    in_progress --> open
+    in_progress --> resolved : needs an assignee
+    resolved --> closed : needs a resolution
+```
+
+Anything else returns an error that says what is allowed. The full rules are in the [data model](docs/data-model.md).
+
+## Run it
+
+You need Docker and VS Code with the Dev Containers extension.
+
+1. Clone this repo and open the folder in VS Code.
+2. Choose **Dev Containers: Reopen in Container**. This starts PostgreSQL and sets `DATABASE_URL` and `TEST_DATABASE_URL`.
+3. In a container terminal, run:
 
 ```bash
 npm ci
@@ -16,20 +47,29 @@ npm run migrate
 npm run dev
 ```
 
-In a second terminal, `curl http://localhost:3000/health` should return `{"status":"ok"}`, or a `503` error if the database can't be reached. Set `PORT` to use a different port.
+`http://localhost:3000/health` should return `{"status":"ok"}`. Set `PORT` to use another port.
 
-`npm run migrate` applies any new files in `src/db/migrations/`. Run it again whenever you pull new ones: the app doesn't do it when it starts. It always runs from `src`, because `npm run build` doesn't copy `.sql` files to `dist`.
+**To see it working**, keep the app running and start the guided demo in a second container terminal:
 
-**Without the dev container**, use Node.js 22.18 or later, create two empty PostgreSQL 17 databases, and set both variables yourself:
+```bash
+bash scripts/demo.sh
+```
+
+Run `npm run migrate` again whenever there are new files in `src/db/migrations/`. The app doesn't do it when it starts. It always runs from `src`, because `npm run build` doesn't copy `.sql` files to `dist`.
+
+<details>
+<summary>Without the dev container</summary>
+
+Use Node.js 22.18 or later, create two empty PostgreSQL 17 databases, and set both variables:
 
 ```bash
 export DATABASE_URL=postgres://<user>:<password>@localhost:5432/helpdesk
 export TEST_DATABASE_URL=postgres://<user>:<password>@localhost:5432/helpdesk_test
 ```
 
-Tests only use `TEST_DATABASE_URL`, and fail if it isn't set. They don't need `npm run migrate`: each test creates, migrates and removes its own schema.
+</details>
 
-Run the same checks as CI:
+## Test it
 
 ```bash
 npm run lint
@@ -38,176 +78,70 @@ npm test
 npm run build
 ```
 
----
+- Tests run against a real PostgreSQL database. Each one creates, migrates and removes its own schema.
+- They only use `TEST_DATABASE_URL`, and fail if it isn't set.
+- Every API response in the endpoint tests is checked against the contract, so the code and `openapi.yaml` can't drift apart unnoticed.
+- [`ticket-journey.test.ts`](test/integration/ticket-journey.test.ts) takes a ticket from raised to closed using only the API.
 
-## Setup
+CI runs the same checks on every pull request, plus a secret scan of the full Git history and a dependency audit. `main` is protected, so nothing merges until they pass.
 
-By the end of this you'll have your own repo and a project board holding all 18 user stories as GitHub issues.
+## How it's organised
 
-### 1. Install the GitHub CLI
+| Folder | What's in it |
+|---|---|
+| `src/routes/` | HTTP only: checks the request, calls a service, sends the response |
+| `src/services/` | The business rules. Every change to an existing ticket goes through `ticket-lifecycle.ts` |
+| `src/db/` | SQL queries, migrations and transactions |
+| `test/integration/` | Tests, with shared helpers in `helpers/` |
 
-```bash
-brew install gh
-```
+Three ideas run through it:
 
-### 2. Sign in to GitHub from the terminal
+1. **Mistakes are explained.** Unknown fields and filters are rejected, never ignored. An error lists every problem at once and what is allowed.
+2. **Changes are safe when people act at once.** Each change locks the ticket, checks the rules, then saves, in one transaction.
+3. **A ticket can't finish without an owner or a reason.** Resolving needs an assignee, and closing needs a resolution.
 
-```bash
-gh auth login
-```
-Choose **GitHub.com → HTTPS → Yes** (authenticate Git) **→ Login with a web browser**.
-The terminal shows a one-time code, e.g. `ABCD-1234`. **Copy it before you press Enter**, then paste it on the GitHub page that opens and click **Authorize**.
+### Design decisions
+- [ADR 001: Node.js, TypeScript and Fastify](docs/adr/001-stack-choice.md)
+- [ADR 002: PostgreSQL for storage](docs/adr/002-postgresql.md)
+- [ADR 003: API conventions for IDs, input and errors](docs/adr/003-api-conventions.md)
+- [ADR 004: Ticket lifecycle rules](docs/adr/004-ticket-lifecycle.md)
 
-Then give the CLI permission to manage Projects:
-```bash
-gh auth refresh -s project
-```
-Check with `gh auth status`. It should say `Logged in` and list the `project` scope.
+## How it was built
 
-### 3. Create your repo from this template
+Each story followed the same steps, set out in [`CLAUDE.md`](CLAUDE.md) and the [`/story` command](.claude/commands/story.md):
 
-```bash
-gh repo create helpdesk-lite --template eyss1234/helpdesk-lite-starter --private --clone
-cd helpdesk-lite
-```
-You can also click **Use this template → Create a new repository** on GitHub and then `git clone` it.
+1. Claude Code plans the story and matches every acceptance criterion to a test.
+2. I review the plan, often with a second Claude chat, then change or approve it.
+3. Claude writes failing tests, then the code. A fresh agent reviews the result.
+4. I review the pull request, and CI must pass before it merges.
 
-### 4. Create your project board
+The [AI log](docs/ai-log.md) records what the agents got wrong, what I changed and why. Where to find the rest:
 
-1. On GitHub, go to **your profile → Projects → New project**.
-2. Under *Start from scratch*, choose **Board**.
-3. Name it exactly **`HelpDesk Lite backlog`**. The script finds the board by this name.
-4. Click **Create project**.
+| Course topic | Evidence |
+|---|---|
+| Recorded self-reviews | [PR 23](https://github.com/K-Neveling/helpdesk-lite/pull/23) and [PR 24](https://github.com/K-Neveling/helpdesk-lite/pull/24) |
+| Refactoring | [PR 37](https://github.com/K-Neveling/helpdesk-lite/pull/37): the same 421 tests before and after |
+| Security checks | [PR 32](https://github.com/K-Neveling/helpdesk-lite/pull/32), and [PR 36](https://github.com/K-Neveling/helpdesk-lite/pull/36), where a vulnerable package was blocked on purpose |
+| Optional: Security for Agentic Systems | [Agent threat model](docs/security/agent-threat-model.md) |
+| Optional: Parallel and Multi-Agent Workflows | "Parallel and sequential work compared" in the [AI log](docs/ai-log.md) |
 
-Check that the name saved:
-```bash
-gh project list --owner <your-username>
-```
+### Helper scripts
 
-### 5. Load the user stories onto the board
+| Script | Run it in | What it does |
+|---|---|---|
+| `scripts/start-story.sh US-12` | Container | Opens Claude on a story in its own copy of the code, so two can be built at once |
+| `scripts/open-pr.sh` | Host | Pushes the branch and opens its pull request with the description filled in |
+| `scripts/demo.sh` | Container | Walks through the app live |
+| `scripts/seed-backlog.sh` | Host | Creates a GitHub issue for each new user story |
 
-From inside your repo folder:
-```bash
-chmod +x scripts/seed-backlog.sh   # only needed once
-scripts/seed-backlog.sh
-```
-This creates the labels and one issue per user story (US-01 to US-18), then adds the issues to your board. You can run it again safely, because stories that already have an issue are skipped.
+## What it doesn't do yet
 
-Refresh the board. All 18 cards should be in **Todo**.
+- **There is no sign-in.** Anyone who can reach the API can use it, so it isn't ready for real use (US-17).
+- Ticket history, comments, search and reopening aren't built (US-12 to US-15).
+- The server only listens inside its own machine or container. Deploying it would need a host setting.
 
-### 6. Tidy the board view
-
-Click the **▾** next to *View 1*:
-- **Sort by → Title**, so the cards run US-01 to US-18.
-- **Slice by → Labels**, so you can switch between `must`, `should` and `could`.
-- Click **Save**.
-
-Then open **⋯ → Workflows** (top right of the project):
-- Check that **Item closed** and **Pull request merged** are on. They move cards to Done.
-- Turn on **Auto-add to project** with the filter `is:issue label:story`, so any new stories you add appear on the board.
+Next, I would build ticket history (US-15). It unlocks two stories I added: sending a resolved ticket back with a reason (US-19), and suggesting the least busy agent (US-20). The full list is in the [backlog](docs/user-stories.md).
 
 ---
 
-## Working through the backlog
-
-One story per branch, one small PR per story:
-
-```bash
-gh issue develop 3 --name feature/US-03 --checkout     # creates and checks out a branch linked to issue #3
-# ...write the tests first, then build it with your agent...
-git push -u origin HEAD
-gh pr create --web                 # opens the PR form in the browser with the template; add "Closes #3"
-```
-
-- Move the card to **In Progress** when you start.
-- `Closes #3` in the PR closes the issue on merge, and the card moves to **Done** automatically.
-- To add a new story, use **Issues → New issue → User story**.
-
-| Priority | Meaning |
-|----------|---------|
-| `must` (US-01 to US-11) | MVP. Must work end to end with tests passing in CI |
-| `should` (US-12 to US-15, US-19, US-20) | Do these once the must-haves are done |
-| `could` (US-16 to US-18) | Stretch work, linked to optional modules |
-
-**Keep these up to date as you go.**:
-- [`docs/ai-log.md`](docs/ai-log.md): the moments that matter, such as plans you changed, output you rejected and mistakes you caught.
-- [`docs/adr/`](docs/adr/000-template.md): one short ADR per significant design decision (copy the template).
-- **PR descriptions:** the template fills in automatically. Complete the self-review checklist before you merge.
-
-**The backlog is yours to extend.** You're free to add any features you like on top of the 18 stories. Add each one as a story with acceptance criteria first (Issues → New issue → User story), then build it the same way.
-
----
-
-## Module guides
-
-### Compulsory modules
-
-There's one guide for each compulsory module. Each guide covers how that part of software engineering changes when an AI agent writes much of the code. The guides give **tips and high-level guidance, not step-by-step instructions**. How you get there is up to you and your Weapon of Choice.
-
-Every guide follows the same structure:
-- **Why it matters**: the problem the module solves
-- **What done looks like**: what should be in your repo by the end
-- **Key ideas**: the principles to work by
-- **Tips**: practical advice
-- **Watch out for**: common mistakes, especially the agent's
-- **Questions to ask yourself**: self-checks that line up with what the panel looks for
-- **Go further**: ideas if you finish early
-
-| # | Module | Agentic focus | What done looks like |
-|---|--------|---------------|----------------------|
-| 01 | [Introduction and Setup](docs/guides/compulsory/01-introduction-and-setup.md) | Setting up your AI tool, what it may do without asking, using a dev container as a safe space, starting your AI log | Repo and board created, stack chosen, agent configured, first commit |
-| 02 | [Agentic Development Fundamentals](docs/guides/compulsory/02-agentic-development-fundamentals.md) | Context files, planning before coding, small tasks, permissions | Agent context file adapted, first AI log entries |
-| 03 | [Requirements and Design](docs/guides/compulsory/03-requirements-and-design.md) | You design and the agent challenges; the API contract keeps agent code consistent | Draft contract and data model extended, ADRs 001–003, first endpoint working |
-| 04 | [Building Features with an Agent](docs/guides/compulsory/04-building-features-with-an-agent.md) | Plan, build, review the diff; knowing when to take over | Must-have stories merged through small PRs |
-| 05 | [Testing and TDD](docs/guides/compulsory/05-testing-and-tdd.md) | Tests first, to steer the agent; spotting weak tests written by AI | Tests for every must-have story, all passing |
-| 06 | [Code Review, Debugging and Refactoring](docs/guides/compulsory/06-code-review-debugging-refactoring.md) | Reviewing AI-generated code yourself, with the agent as a second reviewer | Self-review recorded on at least two PRs, one refactor PR |
-| 07 | [CI, Security and Quality Gates](docs/guides/compulsory/07-ci-security-quality-gates.md) | Never letting the agent weaken a check | Green CI with tests, lint and security scan on every PR |
-
-
-### Optional modules (pick at least 2)
-
-Same structure, same approach: tips and guidance, not steps. See [`docs/guides/optional/`](docs/guides/optional/README.md) for help choosing.
-
-| Group | Module | In short |
-|-------|--------|----------|
-| Scale your agents | [Implementing MCP](docs/guides/optional/implementing-mcp.md) | Build an MCP server for HelpDesk Lite. Builds on the MCP workshop |
-| | [Parallel and Multi-Agent Workflows](docs/guides/optional/parallel-multi-agent-workflows.md) | Several agents on separate branches at once |
-| | [Headless and Background Agents](docs/guides/optional/headless-background-agents.md) | Agents run from scripts or CI, with no IDE |
-| | [Evaluating Agent Performance](docs/guides/optional/evaluating-agent-performance.md) | Measure quality, cost and failure modes |
-| Build more | [Frontend with Agents](docs/guides/optional/frontend-with-agents.md) | A web UI on your API (US-18) |
-| | [Containerise and Deploy](docs/guides/optional/containerise-and-deploy.md) | Package and run it in the cloud (US-16) |
-| | [Observability](docs/guides/optional/observability.md) | Logs, metrics and a health dashboard |
-| | [RAG](docs/guides/optional/rag.md) | Grounded answers from past tickets |
-| Engineer safely | [Security for Agentic Systems](docs/guides/optional/security-for-agentic-systems.md) | Prompt injection, permissions, secrets (US-17) |
-| | [Legacy Modernisation with Agents](docs/guides/optional/legacy-modernisation.md) | Understand and migrate old code safely |
-| | [LLM Wiki](docs/guides/optional/llm-wiki.md) | An agent-maintained docs site |
-
----
-
-## Troubleshooting
-
-| Problem | Fix |
-|---------|-----|
-| `Permission denied` running the script | `chmod +x scripts/seed-backlog.sh` |
-| `missing required scopes [project]` | `gh auth refresh -s project` |
-| Script made a second, table-style project | Your board's name didn't exactly match `HelpDesk Lite backlog`. Delete the extra one (`gh project delete <number> --owner <you>`), rename your board and run the script again. |
-| Cards show in *No Status* | Select them all and set Status to **Todo**. |
-
----
-
-## Repo contents
-
-```
-docs/product-brief.md                   what HelpDesk Lite is, who it's for, MVP scope
-docs/user-stories.md                    user stories with acceptance criteria
-docs/openapi.yaml                       DRAFT API contract – very incomplete, yours to extend
-docs/data-model.md                      DRAFT data model and open design questions
-docs/agent-context-sample.md            sample CLAUDE.md / copilot-instructions.md to adapt
-docs/ai-log.md                          AI log template – keep it up to date
-docs/adr/000-template.md                template for design decisions (ADRs)
-docs/guides/compulsory/                 guidance for the compulsory modules
-docs/guides/optional/                   guidance for the optional modules
-.github/pull_request_template.md        PR description and self-review checklist
-.github/ISSUE_TEMPLATE/user-story.yml   form for adding new stories
-scripts/seed-backlog.sh                 loads the stories onto your GitHub board
-```
+Based on the [course starter repo](https://github.com/eyss1234/helpdesk-lite-starter), which has the module guides and setup instructions.
