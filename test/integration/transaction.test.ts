@@ -69,6 +69,33 @@ test("rolls back when a query fails", async () => {
   expect(await countNotes(pool)).toBe(0);
 });
 
+// PostgreSQL answers COMMIT with a rollback, not an error, in this case.
+test("fails if the work hides a failed query, because nothing is saved", async () => {
+  const { pool } = await startDatabase();
+
+  await expect(
+    inTransaction(pool, async (client) => {
+      await addNote(client);
+      await client.query("INSERT INTO notes VALUES (NULL)").catch(() => {});
+    }),
+  ).rejects.toThrow("rolled back");
+
+  expect(await countNotes(pool)).toBe(0);
+});
+
+test("leaves no error listeners behind on a reused connection", async () => {
+  const { pool } = await startDatabase();
+  await inTransaction(pool, addNote);
+  await inTransaction(pool, addNote);
+
+  const client = await pool.connect();
+  const listeners = client.listenerCount("error");
+  client.release();
+
+  expect(pool.totalCount).toBe(1);
+  expect(listeners).toBe(0);
+});
+
 test("discards the connection if the rollback fails, and keeps the first error", async () => {
   const { pool } = await startDatabase();
   const rejection = new ApiError("TICKET_CLOSED", "Closed.");
