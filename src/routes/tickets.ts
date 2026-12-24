@@ -5,6 +5,7 @@ import type { Priority, Status } from "../db/tickets.ts";
 import {
   assignTicket,
   changeTicketStatus,
+  closeTicket,
   updateTicket,
   type TicketUpdate,
 } from "../services/ticket-lifecycle.ts";
@@ -79,6 +80,13 @@ const STATUS_CHANGE_SCHEMA = {
   properties: { status: { type: "string", enum: STATUSES } },
 };
 
+const CLOSURE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["resolution"],
+  properties: { resolution: requiredText(2000) },
+};
+
 interface ListTicketsQuery {
   page: string;
   pageSize: string;
@@ -151,6 +159,18 @@ export function ticketRoutes(
         clock,
         Number(request.params.id),
         request.body.status,
+      ),
+  );
+
+  app.post<{ Params: { id: string }; Body: { resolution: string } }>(
+    "/tickets/:id/close",
+    { schema: { params: ID_PARAMS, body: CLOSURE_SCHEMA } },
+    async (request) =>
+      closeTicket(
+        pool,
+        clock,
+        Number(request.params.id),
+        request.body.resolution,
       ),
   );
 }

@@ -129,3 +129,9 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Got:**      a plan that spotted a trap in the obvious error message. Assigning an `open` ticket already moves it to `in_progress`, so telling someone to assign it first and then retry would lead to a second 409. After the build, a second agent with fresh context tried 15 deliberate bugs in the rules, and the tests caught all of them.
 **Decision:** approved a message that only says to assign an agent. I chose to build in the main checkout after US-05 was merged, not in the new worktree that Claude recommended. The test helpers were copied for now, and sharing them will be a separate refactor PR.
 **Lesson:**   follow an error message's advice through to the end. It can be true and still lead to another error.
+
+## 2026-12-24 · US-09 close a ticket with a resolution
+**Asked:**    for the close endpoint, using the lifecycle pattern from US-07, plus the test of `saveTicket()` that US-07 left for this story and one test of a ticket's whole journey through the API
+**Got:**      a plan that spotted a gap in the obvious `saveTicket()` test. Closing sets `closedAt` and `updatedAt` to the same time, so a test through the endpoint would pass even if the two columns were swapped. After the build, a second agent with fresh context tried 33 deliberate bugs. The tests caught 32, and the type check rejects the other.
+**Decision:** approved calling `saveTicket()` directly with two different times. That test passed before the endpoint existed, so Claude swapped the columns on purpose to show that it can fail. I also approved letting a resolved ticket with no assignee be closed.
+**Lesson:**   give each field a different value in a test. Two fields with the same value can hide a mix-up.
