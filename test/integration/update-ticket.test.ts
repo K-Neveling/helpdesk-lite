@@ -1,8 +1,7 @@
-import type { Pool } from "pg";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { buildApp } from "../../src/app.ts";
 import { injectChecked } from "./helpers/contract.ts";
-import { createTestDatabase, runAsAdmin } from "./helpers/database.ts";
+import { createTestDatabase, whileLocked } from "./helpers/database.ts";
 import {
   CLOSED_AT,
   CREATED_AT,
@@ -72,43 +71,6 @@ async function expectRejected(
     problems.sort(),
   );
   expect(await savedTickets(pool)).toEqual(before);
-}
-
-/**
- * Runs `sql` on the ticket in another transaction, sends the request, and
- * commits only once the request is waiting for the ticket's lock.
- */
-async function whileLocked<T>(
-  { pool, schema }: { pool: Pool; schema: string },
-  sql: string,
-  values: unknown[],
-  send: () => Promise<T>,
-  beforeCommit: () => void = () => {},
-): Promise<T> {
-  const other = await pool.connect();
-  try {
-    await other.query("BEGIN");
-    await other.query(sql, values);
-    const [response] = await Promise.all([
-      send(),
-      vi
-        .waitFor(async () => {
-          const waiting = await runAsAdmin(
-            "SELECT 1 FROM pg_stat_activity WHERE application_name = $1 AND wait_event_type = 'Lock'",
-            [schema],
-          );
-          expect(waiting.rowCount).toBe(1);
-        })
-        .then(() => {
-          beforeCommit();
-          return other.query("COMMIT");
-        }),
-    ]);
-    return response;
-  } finally {
-    // Closes the connection, so a failed test can't leave the lock held.
-    other.release(true);
-  }
 }
 
 test.each(["title", "description", "priority"] as const)(
