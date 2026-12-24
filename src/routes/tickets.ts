@@ -4,6 +4,7 @@ import type { Clock } from "../clock.ts";
 import type { Priority, Status } from "../db/tickets.ts";
 import {
   assignTicket,
+  changeTicketStatus,
   updateTicket,
   type TicketUpdate,
 } from "../services/ticket-lifecycle.ts";
@@ -21,6 +22,7 @@ import {
 } from "../validation.ts";
 
 const PRIORITIES = ["low", "medium", "high", "urgent"];
+const STATUSES = ["open", "in_progress", "resolved", "closed"];
 
 const NEW_TICKET_SCHEMA = {
   type: "object",
@@ -55,10 +57,7 @@ const LIST_TICKETS_SCHEMA = {
   additionalProperties: false,
   properties: {
     ...PAGE_PARAMS,
-    status: {
-      type: "string",
-      enum: ["open", "in_progress", "resolved", "closed"],
-    },
+    status: { type: "string", enum: STATUSES },
     priority: { type: "string", enum: PRIORITIES },
     assigneeId: { type: "string", format: "id-or-none" },
   },
@@ -71,6 +70,13 @@ const ASSIGNMENT_SCHEMA = {
   properties: {
     agentId: { type: ["integer", "null"], minimum: 1, maximum: MAX_INTEGER },
   },
+};
+
+const STATUS_CHANGE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["status"],
+  properties: { status: { type: "string", enum: STATUSES } },
 };
 
 interface ListTicketsQuery {
@@ -133,6 +139,18 @@ export function ticketRoutes(
         clock,
         Number(request.params.id),
         request.body.agentId,
+      ),
+  );
+
+  app.put<{ Params: { id: string }; Body: { status: Status } }>(
+    "/tickets/:id/status",
+    { schema: { params: ID_PARAMS, body: STATUS_CHANGE_SCHEMA } },
+    async (request) =>
+      changeTicketStatus(
+        pool,
+        clock,
+        Number(request.params.id),
+        request.body.status,
       ),
   );
 }
