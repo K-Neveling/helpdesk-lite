@@ -88,7 +88,7 @@ function findOperation(
   pathname: string,
 ): Operation | undefined {
   const template = Object.keys(contract.paths).find((candidate) =>
-    new RegExp(`^${candidate.replaceAll(/\{\w+\}/g, "[^/]+")}$`).test(pathname),
+    new RegExp(`^${candidate.replaceAll(/\{\w+\}/g, "[^/]*")}$`).test(pathname),
   );
   return template === undefined
     ? undefined
