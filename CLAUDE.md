@@ -23,7 +23,7 @@ Create these scripts in `package.json` with the first scaffold, then keep this l
 - Lint and format check: `npm run lint`
 - Type check: `npm run typecheck`
 - Build: `npm run build`
-- Apply migrations: `npm run migrate` (added with US-10)
+- Apply migrations: `npm run migrate` (runs from `src`, uses `DATABASE_URL`)
 
 ## Structure
 - `src/routes/`: HTTP only (validation, status codes, calling services)

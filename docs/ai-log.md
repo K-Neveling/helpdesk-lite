@@ -52,3 +52,9 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Asked:**    for the API contract, data model and ticket rules
 **Got:**      rules that followed the stories, but let an in-progress ticket lose its owner and gave no way back from resolved
 **Decision:** changed. A ticket can't be resolved without an assignee. I added US-19 (send back with a reason) and US-20 (suggest the least busy agent, confirmed by the team lead). See ADR 004.
+
+## 2026-12-23 · US-10 database timeouts
+**Asked:**    for persistence, migrations and a health check, then a review by a second agent with fresh context
+**Got:**      passing tests, but two timeout problems. The second agent found that `/health` took 5 seconds to return 503 if the database hung on an open connection. My own review, with a separate Claude chat, found that `query_timeout` only stops the app waiting, so a slow write could still complete after we report a failure.
+**Decision:** changed both, each with a failing test first. The app's time limit was shortened, and PostgreSQL now cancels slow queries itself (`statement_timeout`).
+**Lesson:**   passing tests only cover the failures someone thought of. Each separate review found a problem that the earlier work had missed.
