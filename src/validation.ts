@@ -27,8 +27,19 @@ export function useStrictValidation(app: FastifyInstance): void {
     (httpPart === "body" ? bodyAjv : textAjv).compile(schema as object),
   );
 
-  // A route that declares no query parameters accepts none.
   app.addHook("onRoute", (route) => {
+    for (const part of ["querystring", "body"] as const) {
+      const schema = route.schema?.[part] as
+        { additionalProperties?: unknown } | undefined;
+      // Otherwise the route would silently ignore unknown names.
+      if (schema && schema.additionalProperties !== false) {
+        throw new Error(
+          `${route.method} ${route.url}: the ${part} schema must set additionalProperties to false.`,
+        );
+      }
+    }
+
+    // A route that declares no query parameters accepts none.
     route.schema = {
       ...route.schema,
       querystring: route.schema?.querystring ?? {
