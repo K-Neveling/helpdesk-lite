@@ -1,6 +1,12 @@
 import type { Pool } from "pg";
 import type { Clock } from "../clock.ts";
-import { insertTicket, type Priority, type Ticket } from "../db/tickets.ts";
+import {
+  findTicket,
+  insertTicket,
+  type Priority,
+  type Ticket,
+} from "../db/tickets.ts";
+import { ApiError } from "../errors.ts";
 
 export interface NewTicket {
   title: string;
@@ -21,4 +27,12 @@ export async function createTicket(
     createdAt: now,
     updatedAt: now,
   });
+}
+
+export async function getTicket(pool: Pool, id: number): Promise<Ticket> {
+  const ticket = await findTicket(pool, id);
+  if (!ticket) {
+    throw new ApiError("NOT_FOUND", `There is no ticket with id ${id}.`);
+  }
+  return ticket;
 }

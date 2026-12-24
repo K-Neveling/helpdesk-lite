@@ -1,14 +1,39 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { findProblems, type Problem } from "./validation.ts";
 
-/** The codes used so far, from ErrorCode in docs/openapi.yaml. */
+/** The statuses of the errors that services throw, from docs/openapi.yaml. */
+const API_ERROR_STATUS = {
+  NOT_FOUND: 404,
+  TICKET_CLOSED: 409,
+  INVALID_STATUS_CHANGE: 409,
+  ASSIGNEE_REQUIRED: 409,
+  EMAIL_IN_USE: 409,
+  UNKNOWN_AGENT: 422,
+} as const;
+
+type ApiErrorCode = keyof typeof API_ERROR_STATUS;
+
+/** Every code in ErrorCode in docs/openapi.yaml. */
 type ErrorCode =
+  | ApiErrorCode
   | "VALIDATION_FAILED"
-  | "NOT_FOUND"
   | "PAYLOAD_TOO_LARGE"
   | "UNSUPPORTED_MEDIA_TYPE"
   | "INTERNAL_ERROR"
   | "SERVICE_UNAVAILABLE";
+
+/**
+ * Thrown when a valid request can't be carried out. The client sees the
+ * message, so it must never include internals.
+ */
+export class ApiError extends Error {
+  readonly code: ApiErrorCode;
+
+  constructor(code: ApiErrorCode, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
 
 export function sendError(
   reply: FastifyReply,
@@ -35,8 +60,8 @@ function sendNotFound(reply: FastifyReply): FastifyReply {
 }
 
 /**
- * Turns anything thrown into the contract's error shape. Only errors that
- * Fastify is known to raise for a bad request are explained to the client.
+ * Turns anything thrown into the contract's error shape. Only an ApiError, or
+ * an error Fastify is known to raise for a bad request, is explained to the client.
  * Anything else is logged and hidden behind a generic 500.
  */
 export function handleError(
@@ -44,6 +69,11 @@ export function handleError(
   request: FastifyRequest,
   reply: FastifyReply,
 ): FastifyReply {
+  if (error instanceof ApiError) {
+    const status = API_ERROR_STATUS[error.code];
+    return sendError(reply, status, error.code, error.message);
+  }
+
   const code = (error as { code?: unknown } | null | undefined)?.code;
 
   // Fastify reads the body before it reports an unknown route, so a bad body

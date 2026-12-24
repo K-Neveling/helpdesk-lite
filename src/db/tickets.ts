@@ -52,3 +52,14 @@ export async function insertTicket(
   );
   return rows[0]!;
 }
+
+export async function findTicket(
+  pool: Pool,
+  id: number,
+): Promise<Ticket | undefined> {
+  const { rows } = await pool.query<Ticket>(
+    `SELECT ${TICKET_COLUMNS} FROM tickets WHERE id = $1`,
+    [id],
+  );
+  return rows[0];
+}

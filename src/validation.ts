@@ -37,6 +37,27 @@ export function requiredText(maxLength?: number) {
   };
 }
 
+const ID_FORMAT = "id";
+// PostgreSQL's integer limit
+const MAX_ID = 2_147_483_647;
+
+textAjv.addFormat(ID_FORMAT, {
+  type: "string",
+  validate: (text) => /^[1-9][0-9]*$/.test(text) && Number(text) <= MAX_ID,
+});
+
+/**
+ * The params schema for every route with an `:id`. The id stays text, so the
+ * route converts it with `Number()`. An integer schema would turn "0x10" into
+ * 16 and accept it. Adding a text rule beside it would return 400, but
+ * findProblems would then check the converted 16 and have nothing to report.
+ */
+export const ID_PARAMS = {
+  type: "object",
+  required: ["id"],
+  properties: { id: { type: "string", format: ID_FORMAT } },
+};
+
 /** Replaces Fastify's defaults, which drop unknown fields and convert types. */
 export function useStrictValidation(app: FastifyInstance): void {
   app.setValidatorCompiler(({ schema, httpPart }) =>
@@ -127,6 +148,9 @@ function explain({ keyword, params, schema, message }: ErrorObject): string {
     case "enum":
       return `must be one of: ${params.allowedValues.join(", ")}`;
     case "format":
+      if (params.format === ID_FORMAT) {
+        return `must be a whole number from 1 to ${MAX_ID}`;
+      }
       return `must be a valid ${params.format}`;
     case "minimum":
       return `must be at least ${params.limit}`;
