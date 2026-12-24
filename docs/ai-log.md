@@ -64,3 +64,9 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Got:**      a plan that also covered rare server-level errors, then passing tests with two gaps. The second agent found that a bad body sent to an unknown route returned 400 or 413, which hid the 404. My own review, with a separate Claude chat, found that a query or body schema without `additionalProperties: false` would silently ignore unknown names.
 **Decision:** changed. I cut the custom handling for invalid HTTP, oversized headers and requests during shutdown, to keep the change small enough to explain, and recorded them as known exceptions in ADR 003. Both gaps were fixed with failing tests first. The app now refuses to register a route with a loose schema.
 **Lesson:**   the unknown-route tests never sent a body, so they passed while the bug was there. If a rule depends on every later story remembering a setting, make the code enforce it.
+
+## 2026-12-24 · US-01 raise a ticket
+**Asked:**    for the first ticket endpoint, with simple layers that later stories can copy
+**Got:**      a plan that spotted that a NUL character would cause a 500, but expected each later story to copy the rule. The first shared helper then gave a false NUL error for values that aren't text, which a second agent with fresh context found.
+**Decision:** changed. After reviewing the plan with a separate Claude chat, I asked for one shared helper and one line in the contract. The false error was fixed with failing tests first.
+**Lesson:**   test shared helpers with the wrong type of value as well as bad text, because every later story inherits their mistakes.

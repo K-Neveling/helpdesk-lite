@@ -3,14 +3,17 @@ import Fastify, {
   type FastifyServerOptions,
 } from "fastify";
 import type { Pool } from "pg";
+import type { Clock } from "./clock.ts";
 import { handleError, useErrorHandlers } from "./errors.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { ticketRoutes } from "./routes/tickets.ts";
 import { useStrictValidation } from "./validation.ts";
 
 /** The app owns the pool from here on, and closes it when the app closes. */
 export function buildApp(
   pool: Pool,
   options: FastifyServerOptions = {},
+  clock: Clock = () => new Date(),
 ): FastifyInstance {
   // A malformed URL never reaches a route, so needs its own way to the handler.
   const app = Fastify({ ...options, frameworkErrors: handleError });
@@ -26,6 +29,7 @@ export function buildApp(
   useErrorHandlers(app);
 
   healthRoutes(app, pool);
+  ticketRoutes(app, pool, clock);
 
   return app;
 }
