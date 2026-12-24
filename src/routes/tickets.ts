@@ -2,7 +2,11 @@ import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import type { Clock } from "../clock.ts";
 import type { Priority, Status } from "../db/tickets.ts";
-import { assignTicket } from "../services/ticket-lifecycle.ts";
+import {
+  assignTicket,
+  updateTicket,
+  type TicketUpdate,
+} from "../services/ticket-lifecycle.ts";
 import {
   createTicket,
   getTicket,
@@ -31,6 +35,18 @@ const NEW_TICKET_SCHEMA = {
       enum: PRIORITIES,
       default: "medium",
     },
+  },
+};
+
+// Priority has no default here, or leaving it out would reset it to medium.
+const TICKET_UPDATE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  minProperties: 1,
+  properties: {
+    title: requiredText(120),
+    description: requiredText(),
+    priority: { type: "string", enum: PRIORITIES },
   },
 };
 
@@ -99,6 +115,13 @@ export function ticketRoutes(
     "/tickets/:id",
     { schema: { params: ID_PARAMS } },
     async (request) => getTicket(pool, Number(request.params.id)),
+  );
+
+  app.patch<{ Params: { id: string }; Body: TicketUpdate }>(
+    "/tickets/:id",
+    { schema: { params: ID_PARAMS, body: TICKET_UPDATE_SCHEMA } },
+    async (request) =>
+      updateTicket(pool, clock, Number(request.params.id), request.body),
   );
 
   app.put<{ Params: { id: string }; Body: { agentId: number | null } }>(
