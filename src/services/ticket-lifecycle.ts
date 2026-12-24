@@ -11,6 +11,27 @@ import { ticketNotFound } from "./tickets.ts";
  * same steps in one transaction: lock the ticket, check the rules, then save.
  */
 
+/** The details a client can change. A field that is left out stays as it is. */
+export type TicketUpdate = Partial<
+  Pick<Ticket, "title" | "description" | "priority">
+>;
+
+export async function updateTicket(
+  pool: Pool,
+  clock: Clock,
+  id: number,
+  update: TicketUpdate,
+): Promise<Ticket> {
+  return inTransaction(pool, async (client) => {
+    const ticket = await lockTicket(client, id);
+    if (ticket.status === "closed") {
+      throw new ApiError("TICKET_CLOSED", "A closed ticket can't be updated.");
+    }
+    // Read the clock after the lock, so a request that waited gets the later time.
+    return saveTicket(client, { ...ticket, ...update, updatedAt: clock() });
+  });
+}
+
 /** Assigns the ticket to an agent, or to nobody if `agentId` is null. */
 export async function assignTicket(
   pool: Pool,
