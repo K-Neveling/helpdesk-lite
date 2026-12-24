@@ -135,3 +135,10 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Got:**      a plan that spotted a gap in the obvious `saveTicket()` test. Closing sets `closedAt` and `updatedAt` to the same time, so a test through the endpoint would pass even if the two columns were swapped. After the build, a second agent with fresh context tried 33 deliberate bugs. The tests caught 32, and the type check rejects the other.
 **Decision:** approved calling `saveTicket()` directly with two different times. That test passed before the endpoint existed, so Claude swapped the columns on purpose to show that it can fail. I also approved letting a resolved ticket with no assignee be closed.
 **Lesson:**   give each field a different value in a test. Two fields with the same value can hide a mix-up.
+
+## 2026-12-24 · Agent threat model
+**Asked:**    for a threat model of the real setup, based on what the agent can actually reach, with two new improvements
+**Got:**      a check that found more access than the repo shows: Gmail and Drive tools from my Claude account, passwordless root and an open network. Claude's own sandbox couldn't start in the container.
+**Decision:** approved turning the connectors off and removing sudo after setup. I added the risk Claude couldn't see: `open-pr.sh`, written by the desktop chat, runs on my Mac with my GitHub login. The open network and the `git commit -n` gap are recorded, not fixed.
+**Injection test:** results not recorded yet
+**Lesson:**   check what the agent can reach, not only what the repo configures. Its widest access came from my account and the container.
