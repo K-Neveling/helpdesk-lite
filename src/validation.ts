@@ -72,6 +72,9 @@ export const PAGE_PARAMS = {
   pageSize: { type: "string", format: "page-size", default: "20" },
 };
 
+// Matches ":id" anywhere in a path, but not a longer name such as ":idea".
+const ID_IN_PATH = /:id(?!\w)/;
+
 /** Replaces Fastify's defaults, which drop unknown fields and convert types. */
 export function useStrictValidation(app: FastifyInstance): void {
   app.setValidatorCompiler(({ schema, httpPart }) =>
@@ -88,6 +91,13 @@ export function useStrictValidation(app: FastifyInstance): void {
           `${route.method} ${route.url}: the ${part} schema must set additionalProperties to false.`,
         );
       }
+    }
+
+    // Compares the object itself, so a similar schema can't weaken the rule.
+    if (ID_IN_PATH.test(route.url) && route.schema?.params !== ID_PARAMS) {
+      throw new Error(
+        `${route.method} ${route.url}: the params schema must be ID_PARAMS.`,
+      );
     }
 
     // A route that declares no query parameters accepts none.
