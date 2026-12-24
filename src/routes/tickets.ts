@@ -1,13 +1,19 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import type { Clock } from "../clock.ts";
+import { assignTicket } from "../services/ticket-lifecycle.ts";
 import {
   createTicket,
   getTicket,
   listTickets,
   type NewTicket,
 } from "../services/tickets.ts";
-import { ID_PARAMS, PAGE_PARAMS, requiredText } from "../validation.ts";
+import {
+  ID_PARAMS,
+  MAX_INTEGER,
+  PAGE_PARAMS,
+  requiredText,
+} from "../validation.ts";
 
 const NEW_TICKET_SCHEMA = {
   type: "object",
@@ -29,6 +35,15 @@ const LIST_TICKETS_SCHEMA = {
   type: "object",
   additionalProperties: false,
   properties: PAGE_PARAMS,
+};
+
+const ASSIGNMENT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["agentId"],
+  properties: {
+    agentId: { type: ["integer", "null"], minimum: 1, maximum: MAX_INTEGER },
+  },
 };
 
 export function ticketRoutes(
@@ -63,5 +78,17 @@ export function ticketRoutes(
     "/tickets/:id",
     { schema: { params: ID_PARAMS } },
     async (request) => getTicket(pool, Number(request.params.id)),
+  );
+
+  app.put<{ Params: { id: string }; Body: { agentId: number | null } }>(
+    "/tickets/:id/assignee",
+    { schema: { params: ID_PARAMS, body: ASSIGNMENT_SCHEMA } },
+    async (request) =>
+      assignTicket(
+        pool,
+        clock,
+        Number(request.params.id),
+        request.body.agentId,
+      ),
   );
 }

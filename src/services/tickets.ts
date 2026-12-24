@@ -41,10 +41,12 @@ export async function createTicket(
 
 export async function getTicket(pool: Pool, id: number): Promise<Ticket> {
   const ticket = await findTicket(pool, id);
-  if (!ticket) {
-    throw new ApiError("NOT_FOUND", `There is no ticket with id ${id}.`);
-  }
+  if (!ticket) throw ticketNotFound(id);
   return ticket;
+}
+
+export function ticketNotFound(id: number): ApiError {
+  return new ApiError("NOT_FOUND", `There is no ticket with id ${id}.`);
 }
 
 export async function listTickets(

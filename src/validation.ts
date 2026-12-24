@@ -38,7 +38,7 @@ export function requiredText(maxLength?: number) {
 }
 
 // PostgreSQL's integer limit
-const MAX_INTEGER = 2_147_483_647;
+export const MAX_INTEGER = 2_147_483_647;
 
 /** Formats for whole numbers in a path or query, with the highest allowed. */
 const WHOLE_NUMBER_FORMATS: Record<string, number> = {
@@ -208,5 +208,6 @@ const NOT_BLANK = "must not be blank";
 const TYPE_NAMES: Record<string, string> = {
   string: "a string",
   integer: "an integer",
+  "integer,null": "an integer or null",
   object: "a JSON object",
 };
