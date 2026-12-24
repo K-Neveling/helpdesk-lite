@@ -121,6 +121,36 @@ function checkStatusChange(ticket: Ticket, to: Status): void {
   }
 }
 
+/** The only way to close a ticket, so that none closes without a resolution. */
+export async function closeTicket(
+  pool: Pool,
+  clock: Clock,
+  id: number,
+  resolution: string,
+): Promise<Ticket> {
+  return inTransaction(pool, async (client) => {
+    const ticket = await lockTicket(client, id);
+    if (ticket.status === "closed") {
+      throw new ApiError("TICKET_CLOSED", "This ticket is already closed.");
+    }
+    if (ticket.status !== "resolved") {
+      throw new ApiError(
+        "INVALID_STATUS_CHANGE",
+        `Only a resolved ticket can be closed. This ticket is ${ticket.status}.`,
+      );
+    }
+    // Read the clock after the lock, so a request that waited gets the later time.
+    const now = clock();
+    return saveTicket(client, {
+      ...ticket,
+      status: "closed",
+      resolution,
+      updatedAt: now,
+      closedAt: now,
+    });
+  });
+}
+
 /** Makes any other change to the ticket wait until this transaction ends. */
 async function lockTicket(client: PoolClient, id: number): Promise<Ticket> {
   const ticket = await findTicketForUpdate(client, id);
