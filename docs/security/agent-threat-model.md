@@ -44,7 +44,7 @@ All reported by the project owner:
 - Browser and meeting tools are available to it, but weren't used here.
 - It wrote `open-pr.sh`, which the project owner runs on the Mac with their own GitHub login.
 
-**`open-pr.sh` is a real risk.** The chat can't push, but a script it writes runs with the access of the person who runs it. That gets around both the VM and the missing login. The script isn't in this repo, so pull request review and CI never see it.
+**`open-pr.sh` is a real risk.** The chat can't push, but a script it writes runs with the access of the person who runs it. That gets around both the VM and the missing login. The script was first kept outside this repo, where nobody would review a change to it. It is now `scripts/open-pr.sh`, so changes show up in pull requests.
 
 ### CI
 
@@ -118,7 +118,7 @@ If root is needed later, use `docker exec -u root` from the Mac.
 ## Remaining risks and next steps
 
 1. **Open network with a readable Claude login.** Add a network allowlist, enforced outside the agent's control. Claude Code's own sandbox can't start in this container, because it isn't allowed to create the namespaces it needs. (Tested)
-2. **Agent-written scripts.** Read `open-pr.sh` in full before each run, or keep it in the repo so that changes are reviewed. Never run a script straight after an agent has changed it.
+2. **Agent-written scripts.** `open-pr.sh` is now in the repo, so changes to it are reviewed. The risk is smaller, not gone: a change on a branch can still be run before anyone reviews it. Never run a script straight after an agent has changed it.
 3. **Permission rule gaps.** Add a deny rule for `git commit -n` before adding any Git hooks.
 4. **Database superuser.** Give the app a login with only the rights it needs.
 
