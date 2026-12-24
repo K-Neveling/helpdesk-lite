@@ -111,3 +111,7 @@ test("expectErrorShape accepts only the contract's error shape", async () => {
   const bad = await app.inject("/bad");
   expect(() => expectErrorShape(bad)).toThrow("body/error must be object");
 });
+
+test("matches a path whose id is empty, as Fastify does", async () => {
+  await check({ url: "/tickets/" }, 400, ERROR);
+});

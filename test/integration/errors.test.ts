@@ -295,3 +295,35 @@ test.each([
     expect(response.body).not.toMatch(/secret/i);
   },
 );
+
+test.each([
+  ["an empty JSON body", "application/json", ""],
+  ["malformed JSON", "application/json", "{"],
+  ["a body that is too large", "application/json", "x".repeat(2_000_000)],
+  ["an unsupported content type", "text/plain", "hello"],
+])(
+  "an unknown route returns 404 even with %s",
+  async (_name, contentType, payload) => {
+    const response = await injectChecked(startApp(), {
+      method: "POST",
+      url: "/nowhere",
+      headers: { "content-type": contentType },
+      payload,
+    });
+
+    expectError(response, 404, "NOT_FOUND");
+  },
+);
+
+test("an empty JSON body is explained when the route has no body schema", async () => {
+  const app = startApp();
+  app.post("/plain", async () => ({}));
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/plain",
+    headers: JSON_HEADERS,
+  });
+
+  expectProblems(response, [["body", "must be a JSON object"]]);
+});
