@@ -260,6 +260,20 @@ test("lists agents by name whatever the case or database language, then by id", 
   ).toEqual(["ada", "Ada", "bob", "Cy", "Zoe", "élan", "Élise"]);
 });
 
+test("lists agents with the same name by id, not by where they are stored", async () => {
+  const { pool, postAgent, listAgents } = await startApp();
+  const first = await postAgent(VALID_AGENT);
+  const second = await postAgent({ ...VALID_AGENT, email: "b@example.com" });
+  // PostgreSQL saves an updated row in a new place, after the second agent.
+  await pool.query("UPDATE agents SET name = name WHERE id = $1", [
+    first.json().id,
+  ]);
+
+  const response = await listAgents();
+
+  expect(response.json()).toEqual({ items: [first.json(), second.json()] });
+});
+
 test("lists agents exactly as they were created", async () => {
   const { postAgent, listAgents } = await startApp();
   const created = await postAgent(VALID_AGENT);

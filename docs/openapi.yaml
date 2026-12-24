@@ -253,7 +253,9 @@ paths:
     get:
       tags: [Agents]
       summary: List support agents (US-06)
-      description: Ordered by name, then by id. Not paginated, because teams are small.
+      description: >
+        Ordered by lower-case name, then by id. Accented letters come after z.
+        Not paginated, because teams are small.
       operationId: listAgents
       responses:
         '200':
@@ -483,6 +485,7 @@ components:
           description: Must be unique. Upper and lower case count as the same.
           type: string
           format: email
+          maxLength: 254
 
     Agent:
       type: object

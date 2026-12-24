@@ -5,6 +5,7 @@ import Fastify, {
 import type { Pool } from "pg";
 import type { Clock } from "./clock.ts";
 import { handleError, useErrorHandlers } from "./errors.ts";
+import { agentRoutes } from "./routes/agents.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { ticketRoutes } from "./routes/tickets.ts";
 import { useStrictValidation } from "./validation.ts";
@@ -30,6 +31,7 @@ export function buildApp(
 
   healthRoutes(app, pool);
   ticketRoutes(app, pool, clock);
+  agentRoutes(app, pool, clock);
 
   return app;
 }
