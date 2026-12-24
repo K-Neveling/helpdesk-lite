@@ -327,3 +327,19 @@ test("an empty JSON body is explained when the route has no body schema", async 
 
   expectProblems(response, [["body", "must be a JSON object"]]);
 });
+
+test.each(["querystring", "body"])(
+  "a route whose %s schema would ignore unknown names can't be registered",
+  (part) => {
+    const app = startApp();
+    const register = (schema: object) =>
+      app.post("/loose", { schema: { [part]: schema } }, async () => ({}));
+    const message = `POST /loose: the ${part} schema must set additionalProperties to false`;
+    const properties = { page: { type: "integer" } };
+
+    expect(() => register({ type: "object", properties })).toThrow(message);
+    expect(() =>
+      register({ type: "object", properties, additionalProperties: true }),
+    ).toThrow(message);
+  },
+);
