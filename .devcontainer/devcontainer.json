@@ -12,5 +12,5 @@
   ],
   "forwardPorts": [3000],
   "updateContentCommand": "if [ -f package-lock.json ]; then npm ci; elif [ -f package.json ]; then npm install; fi",
-  "postCreateCommand": "sudo chown -R node:node /home/node/.claude && node --version && npm --version && claude --version || true"
+  "postCreateCommand": "sudo chown -R node:node /home/node/.claude && (node --version && npm --version && claude --version || true) && sudo rm /etc/sudoers.d/node"
 }
