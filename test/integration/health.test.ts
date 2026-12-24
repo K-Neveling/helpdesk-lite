@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { buildApp } from "../../src/app.ts";
 import { createPool } from "../../src/db/pool.ts";
+import { injectChecked } from "./helpers/contract.ts";
 import { createTestDatabase, runAsAdmin } from "./helpers/database.ts";
 
 const SERVICE_UNAVAILABLE = {
@@ -39,7 +40,10 @@ test("GET /health returns 200 with status ok when the database is reachable", as
   const { url } = await createTestDatabase();
   const { app } = startApp(url);
 
-  const response = await app.inject({ method: "GET", url: "/health" });
+  const response = await injectChecked(app, {
+    method: "GET",
+    url: "/health",
+  });
 
   expect(response.statusCode).toBe(200);
   expect(response.json()).toEqual({ status: "ok" });
@@ -49,7 +53,10 @@ test("GET /health returns 503 in the contract's error shape, without internals, 
   // Nothing listens on port 1.
   const { app } = startApp("postgres://user:not-a-secret@127.0.0.1:1/helpdesk");
 
-  const response = await app.inject({ method: "GET", url: "/health" });
+  const response = await injectChecked(app, {
+    method: "GET",
+    url: "/health",
+  });
 
   expect(response.statusCode).toBe(503);
   expect(response.json()).toEqual(SERVICE_UNAVAILABLE);
@@ -62,7 +69,10 @@ test("GET /health returns 503 promptly when the database accepts connections but
   const { app } = startApp(await startSilentServer());
   const start = performance.now();
 
-  const response = await app.inject({ method: "GET", url: "/health" });
+  const response = await injectChecked(app, {
+    method: "GET",
+    url: "/health",
+  });
 
   expect(response.statusCode).toBe(503);
   expect(response.json()).toEqual(SERVICE_UNAVAILABLE);
@@ -72,7 +82,10 @@ test("GET /health returns 503 promptly when the database accepts connections but
 test("GET /health recovers after the database drops its connections", async () => {
   const { url, schema } = await createTestDatabase();
   const { app, pool } = startApp(url);
-  const before = await app.inject({ method: "GET", url: "/health" });
+  const before = await injectChecked(app, {
+    method: "GET",
+    url: "/health",
+  });
   expect(before.statusCode).toBe(200);
   expect(pool.totalCount).toBe(1);
 
@@ -82,7 +95,10 @@ test("GET /health recovers after the database drops its connections", async () =
   );
   await vi.waitFor(() => expect(pool.totalCount).toBe(0));
 
-  const after = await app.inject({ method: "GET", url: "/health" });
+  const after = await injectChecked(app, {
+    method: "GET",
+    url: "/health",
+  });
   expect(after.statusCode).toBe(200);
 });
 
@@ -129,13 +145,19 @@ test("GET /health returns 503 promptly when the database hangs on an open connec
   const { url } = await createTestDatabase();
   const proxy = await startFreezableProxy(url);
   const { app, pool } = startApp(proxy.url);
-  const before = await app.inject({ method: "GET", url: "/health" });
+  const before = await injectChecked(app, {
+    method: "GET",
+    url: "/health",
+  });
   expect(before.statusCode).toBe(200);
   expect(pool.idleCount).toBe(1);
 
   proxy.freeze();
   const start = performance.now();
-  const response = await app.inject({ method: "GET", url: "/health" });
+  const response = await injectChecked(app, {
+    method: "GET",
+    url: "/health",
+  });
 
   expect(response.statusCode).toBe(503);
   expect(response.json()).toEqual(SERVICE_UNAVAILABLE);
