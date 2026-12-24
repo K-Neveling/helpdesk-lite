@@ -71,6 +71,7 @@ paths:
       parameters:
         - name: page
           in: query
+          description: Plain digits only, with no sign, leading zeros, decimal point or exponent.
           schema:
             type: integer
             minimum: 1
@@ -78,6 +79,7 @@ paths:
             default: 1
         - name: pageSize
           in: query
+          description: Plain digits only, with no sign, leading zeros, decimal point or exponent.
           schema:
             type: integer
             minimum: 1

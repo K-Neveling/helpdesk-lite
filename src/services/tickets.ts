@@ -1,7 +1,9 @@
 import type { Pool } from "pg";
 import type { Clock } from "../clock.ts";
 import {
+  countTickets,
   findTicket,
+  findTickets,
   insertTicket,
   type Priority,
   type Ticket,
@@ -13,6 +15,14 @@ export interface NewTicket {
   description: string;
   requesterEmail: string;
   priority: Priority;
+}
+
+export interface TicketPage {
+  items: Ticket[];
+  page: number;
+  pageSize: number;
+  /** Across all pages */
+  total: number;
 }
 
 export async function createTicket(
@@ -35,4 +45,14 @@ export async function getTicket(pool: Pool, id: number): Promise<Ticket> {
     throw new ApiError("NOT_FOUND", `There is no ticket with id ${id}.`);
   }
   return ticket;
+}
+
+export async function listTickets(
+  pool: Pool,
+  page: number,
+  pageSize: number,
+): Promise<TicketPage> {
+  const items = await findTickets(pool, pageSize, (page - 1) * pageSize);
+  const total = await countTickets(pool);
+  return { items, page, pageSize, total };
 }

@@ -37,14 +37,22 @@ export function requiredText(maxLength?: number) {
   };
 }
 
-const ID_FORMAT = "id";
 // PostgreSQL's integer limit
-const MAX_ID = 2_147_483_647;
+const MAX_INTEGER = 2_147_483_647;
 
-textAjv.addFormat(ID_FORMAT, {
-  type: "string",
-  validate: (text) => /^[1-9][0-9]*$/.test(text) && Number(text) <= MAX_ID,
-});
+/** Formats for whole numbers in a path or query, with the highest allowed. */
+const WHOLE_NUMBER_FORMATS: Record<string, number> = {
+  id: MAX_INTEGER,
+  page: MAX_INTEGER,
+  "page-size": 100,
+};
+
+for (const [name, max] of Object.entries(WHOLE_NUMBER_FORMATS)) {
+  textAjv.addFormat(name, {
+    type: "string",
+    validate: (text) => /^[1-9][0-9]*$/.test(text) && Number(text) <= max,
+  });
+}
 
 /**
  * The params schema for every route with an `:id`. The id stays text, so the
@@ -55,7 +63,13 @@ textAjv.addFormat(ID_FORMAT, {
 export const ID_PARAMS = {
   type: "object",
   required: ["id"],
-  properties: { id: { type: "string", format: ID_FORMAT } },
+  properties: { id: { type: "string", format: "id" } },
+};
+
+/** Query parameters for every paginated list. Text, for the same reason. */
+export const PAGE_PARAMS = {
+  page: { type: "string", format: "page", default: "1" },
+  pageSize: { type: "string", format: "page-size", default: "20" },
 };
 
 /** Replaces Fastify's defaults, which drop unknown fields and convert types. */
@@ -114,6 +128,11 @@ function describe(error: ErrorObject, part: RequestPart): Problem {
   const parent = error.instancePath.split("/").slice(1);
   const { params } = error;
 
+  // Repeating a query parameter turns its value into a list.
+  if (part === "querystring" && Array.isArray(error.data)) {
+    return { field: parent.join("."), reason: "must be given only once" };
+  }
+
   switch (error.keyword) {
     case "required":
       return {
@@ -147,11 +166,12 @@ function explain({ keyword, params, schema, message }: ErrorObject): string {
       return `must be ${TYPE_NAMES[params.type] ?? params.type}`;
     case "enum":
       return `must be one of: ${params.allowedValues.join(", ")}`;
-    case "format":
-      if (params.format === ID_FORMAT) {
-        return `must be a whole number from 1 to ${MAX_ID}`;
-      }
-      return `must be a valid ${params.format}`;
+    case "format": {
+      const max = WHOLE_NUMBER_FORMATS[params.format];
+      return max === undefined
+        ? `must be a valid ${params.format}`
+        : `must be a whole number from 1 to ${max}`;
+    }
     case "minimum":
       return `must be at least ${params.limit}`;
     case "maximum":
