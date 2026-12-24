@@ -61,6 +61,6 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 
 ## 2026-12-24 · US-11 consistent errors
 **Asked:**    for one error shape across the API and a test helper that checks responses against the contract, then a review by a second agent with fresh context
-**Got:**      a plan that also covered rare server-level errors, then passing tests with two gaps. The second agent found that a bad body sent to an unknown route returned 400 or 413, which hid the 404. My own review found that a query or body schema without `additionalProperties: false` would silently ignore unknown names.
+**Got:**      a plan that also covered rare server-level errors, then passing tests with two gaps. The second agent found that a bad body sent to an unknown route returned 400 or 413, which hid the 404. My own review, with a separate Claude chat, found that a query or body schema without `additionalProperties: false` would silently ignore unknown names.
 **Decision:** changed. I cut the custom handling for invalid HTTP, oversized headers and requests during shutdown, to keep the change small enough to explain, and recorded them as known exceptions in ADR 003. Both gaps were fixed with failing tests first. The app now refuses to register a route with a loose schema.
 **Lesson:**   the unknown-route tests never sent a body, so they passed while the bug was there. If a rule depends on every later story remembering a setting, make the code enforce it.
