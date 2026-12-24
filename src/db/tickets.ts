@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 export type Priority = "low" | "medium" | "high" | "urgent";
 export type Status = "open" | "in_progress" | "resolved" | "closed";
@@ -62,6 +62,47 @@ export async function findTicket(
     [id],
   );
   return rows[0];
+}
+
+/** Locks the ticket until the transaction ends. */
+export async function findTicketForUpdate(
+  client: PoolClient,
+  id: number,
+): Promise<Ticket | undefined> {
+  const { rows } = await client.query<Ticket>(
+    `SELECT ${TICKET_COLUMNS} FROM tickets WHERE id = $1 FOR UPDATE`,
+    [id],
+  );
+  return rows[0];
+}
+
+/**
+ * Saves every field that can change. Only safe for a ticket that this
+ * transaction has locked, or it could undo someone else's change.
+ */
+export async function saveTicket(
+  client: PoolClient,
+  ticket: Ticket,
+): Promise<Ticket> {
+  const { rows } = await client.query<Ticket>(
+    `UPDATE tickets
+     SET title = $2, description = $3, priority = $4, status = $5,
+         assignee_id = $6, resolution = $7, updated_at = $8, closed_at = $9
+     WHERE id = $1
+     RETURNING ${TICKET_COLUMNS}`,
+    [
+      ticket.id,
+      ticket.title,
+      ticket.description,
+      ticket.priority,
+      ticket.status,
+      ticket.assigneeId,
+      ticket.resolution,
+      ticket.updatedAt,
+      ticket.closedAt,
+    ],
+  );
+  return rows[0]!;
 }
 
 /** A filter that is undefined matches every ticket. */

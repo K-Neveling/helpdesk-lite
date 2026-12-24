@@ -93,3 +93,21 @@ Log the moments that matter, not every prompt: plans you changed, output you rej
 **Asked:**    for the two stories to be built at the same time by two Claude sessions, each in its own Git worktree. The US-03 session was told to keep changes to shared files small and leave this log alone.
 **Got:**      two separate branches that both changed `src/validation.ts` and `docs/openapi.yaml`. A trial merge by a separate Claude chat had no conflicts, and all 223 tests passed.
 **Decision:** merged US-06 first, then merged `main` into US-03 and ran every check again before its PR. The result was the same: no conflicts and 223 tests passed.
+
+## 2026-12-24 · US-04 filter tickets
+**Asked:**    for filters by status, priority and assignee on the ticket list, then a review by a second agent with fresh context
+**Got:**      passing tests with gaps. The second agent put 16 deliberate bugs into the code, one at a time, and three of them passed every test.
+**Decision:** added 7 tests to catch them, covering combined filters, the order of filtered results and an `assigneeId` with extra characters.
+**Lesson:**   passing tests don't show what they miss. Adding bugs on purpose does.
+
+## 2026-12-24 · US-07 assign a ticket
+**Asked:**    for the first change to an existing ticket, with a simple pattern for later stories: lock the ticket, check the rules and save in one transaction
+**Got:**      a plan in which Claude had tested a lost connection first, and found that losing one during a transaction would crash the whole app. After the build, a second agent with fresh context found that a hidden query failure was reported as success, although nothing was saved.
+**Decision:** approved with two additions, which came from my review of the plan with a separate Claude chat: discard a connection after a failed rollback or a timeout, and add a line to `CLAUDE.md` so later stories use the pattern. The hidden failure was fixed with a failing test first.
+**Lesson:**   test how shared code fails, not only how it works. PostgreSQL can answer `COMMIT` with a rollback and no error.
+
+## 2026-12-24 · US-04 and US-07 in parallel
+**Asked:**    for the two stories to be built at the same time by two Claude sessions, US-04 in the main checkout and US-07 in its own Git worktree
+**Got:**      conflicts in `src/db/tickets.ts` and `src/routes/tickets.ts`. US-03 and US-06 had none, but these two stories both changed the same ticket files. Both had only added code there, so a trial merge by a separate Claude chat kept both sides and passed all 308 tests.
+**Decision:** merged US-04 first, then merged `main` into US-07, kept both sides and ran every check again before its PR. All 308 tests passed.
+**Lesson:**   choose parallel stories by the files they will change, not only by whether they depend on each other.

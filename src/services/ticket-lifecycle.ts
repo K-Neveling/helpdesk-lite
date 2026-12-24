@@ -1,0 +1,52 @@
+import type { Pool, PoolClient } from "pg";
+import type { Clock } from "../clock.ts";
+import { findAgent } from "../db/agents.ts";
+import { findTicketForUpdate, saveTicket, type Ticket } from "../db/tickets.ts";
+import { inTransaction } from "../db/transaction.ts";
+import { ApiError } from "../errors.ts";
+import { ticketNotFound } from "./tickets.ts";
+
+/**
+ * The rules for changing a ticket, from docs/adr/004. Every change follows the
+ * same steps in one transaction: lock the ticket, check the rules, then save.
+ */
+
+/** Assigns the ticket to an agent, or to nobody if `agentId` is null. */
+export async function assignTicket(
+  pool: Pool,
+  clock: Clock,
+  id: number,
+  agentId: number | null,
+): Promise<Ticket> {
+  return inTransaction(pool, async (client) => {
+    const ticket = await lockTicket(client, id);
+    if (ticket.status === "closed") {
+      throw new ApiError(
+        "TICKET_CLOSED",
+        "A closed ticket can't be assigned or unassigned.",
+      );
+    }
+    if (agentId !== null && !(await findAgent(client, agentId))) {
+      throw new ApiError(
+        "UNKNOWN_AGENT",
+        `There is no agent with id ${agentId}.`,
+      );
+    }
+
+    const startsWork = agentId !== null && ticket.status === "open";
+    return saveTicket(client, {
+      ...ticket,
+      assigneeId: agentId,
+      status: startsWork ? "in_progress" : ticket.status,
+      // Read after the lock, so a request that waited gets the later time.
+      updatedAt: clock(),
+    });
+  });
+}
+
+/** Makes any other change to the ticket wait until this transaction ends. */
+async function lockTicket(client: PoolClient, id: number): Promise<Ticket> {
+  const ticket = await findTicketForUpdate(client, id);
+  if (!ticket) throw ticketNotFound(id);
+  return ticket;
+}

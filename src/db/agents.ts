@@ -1,4 +1,4 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
 /** An agent as the API returns it. Dates become ISO 8601 text in JSON. */
 export interface Agent {
@@ -47,10 +47,10 @@ export async function findAgents(pool: Pool): Promise<Agent[]> {
 }
 
 export async function findAgent(
-  pool: Pool,
+  db: Pool | PoolClient,
   id: number,
 ): Promise<Agent | undefined> {
-  const { rows } = await pool.query<Agent>(
+  const { rows } = await db.query<Agent>(
     `SELECT ${AGENT_COLUMNS} FROM agents WHERE id = $1`,
     [id],
   );

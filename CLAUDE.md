@@ -13,6 +13,7 @@ A small support-ticket REST API, built one user story at a time in a SEng AI tra
 - The dev container provides `DATABASE_URL` and `TEST_DATABASE_URL`. Tests only ever use `TEST_DATABASE_URL`.
 - Vitest for tests, using Fastify's `inject()` for API tests
 - API tests send requests with `injectChecked()` from `test/integration/helpers/contract.ts`, which checks every response against `docs/openapi.yaml`. Assert the error code and `Location` header separately
+- Change an existing ticket only in `src/services/ticket-lifecycle.ts`, through `inTransaction()`, `lockTicket()` and `saveTicket()`: lock, check the rules, then save, sending every query through the transaction's `client`
 - Use `requiredText()` from `src/validation.ts` in the request schema for every text field, except emails and fixed lists of values
 - ESLint and Prettier
 
