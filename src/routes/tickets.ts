@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { Pool } from "pg";
 import type { Clock } from "../clock.ts";
+import type { Priority, Status } from "../db/tickets.ts";
 import { assignTicket } from "../services/ticket-lifecycle.ts";
 import {
   createTicket,
@@ -15,6 +16,8 @@ import {
   requiredText,
 } from "../validation.ts";
 
+const PRIORITIES = ["low", "medium", "high", "urgent"];
+
 const NEW_TICKET_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -25,7 +28,7 @@ const NEW_TICKET_SCHEMA = {
     requesterEmail: { type: "string", format: "email" },
     priority: {
       type: "string",
-      enum: ["low", "medium", "high", "urgent"],
+      enum: PRIORITIES,
       default: "medium",
     },
   },
@@ -34,7 +37,15 @@ const NEW_TICKET_SCHEMA = {
 const LIST_TICKETS_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  properties: PAGE_PARAMS,
+  properties: {
+    ...PAGE_PARAMS,
+    status: {
+      type: "string",
+      enum: ["open", "in_progress", "resolved", "closed"],
+    },
+    priority: { type: "string", enum: PRIORITIES },
+    assigneeId: { type: "string", format: "id-or-none" },
+  },
 };
 
 const ASSIGNMENT_SCHEMA = {
@@ -45,6 +56,14 @@ const ASSIGNMENT_SCHEMA = {
     agentId: { type: ["integer", "null"], minimum: 1, maximum: MAX_INTEGER },
   },
 };
+
+interface ListTicketsQuery {
+  page: string;
+  pageSize: string;
+  status?: Status;
+  priority?: Priority;
+  assigneeId?: string;
+}
 
 export function ticketRoutes(
   app: FastifyInstance,
@@ -63,15 +82,17 @@ export function ticketRoutes(
     },
   );
 
-  app.get<{ Querystring: { page: string; pageSize: string } }>(
+  app.get<{ Querystring: ListTicketsQuery }>(
     "/tickets",
     { schema: { querystring: LIST_TICKETS_SCHEMA } },
-    async (request) =>
-      listTickets(
-        pool,
-        Number(request.query.page),
-        Number(request.query.pageSize),
-      ),
+    async (request) => {
+      const { page, pageSize, status, priority, assigneeId } = request.query;
+      return listTickets(pool, Number(page), Number(pageSize), {
+        status,
+        priority,
+        assigneeId: toAssigneeFilter(assigneeId),
+      });
+    },
   );
 
   app.get<{ Params: { id: string } }>(
@@ -91,4 +112,10 @@ export function ticketRoutes(
         request.body.agentId,
       ),
   );
+}
+
+/** Null finds unassigned tickets. Undefined doesn't filter. */
+function toAssigneeFilter(text?: string): number | null | undefined {
+  if (text === undefined) return undefined;
+  return text === "none" ? null : Number(text);
 }

@@ -7,6 +7,7 @@ import {
   insertTicket,
   type Priority,
   type Ticket,
+  type TicketFilters,
 } from "../db/tickets.ts";
 import { ApiError } from "../errors.ts";
 
@@ -53,8 +54,10 @@ export async function listTickets(
   pool: Pool,
   page: number,
   pageSize: number,
+  filters: TicketFilters,
 ): Promise<TicketPage> {
-  const items = await findTickets(pool, pageSize, (page - 1) * pageSize);
-  const total = await countTickets(pool);
+  const offset = (page - 1) * pageSize;
+  const items = await findTickets(pool, filters, pageSize, offset);
+  const total = await countTickets(pool, filters);
   return { items, page, pageSize, total };
 }
