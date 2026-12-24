@@ -63,3 +63,26 @@ export async function findTicket(
   );
   return rows[0];
 }
+
+/** Newest first. The id decides the order of tickets created together. */
+export async function findTickets(
+  pool: Pool,
+  limit: number,
+  offset: number,
+): Promise<Ticket[]> {
+  const { rows } = await pool.query<Ticket>(
+    `SELECT ${TICKET_COLUMNS} FROM tickets
+     ORDER BY created_at DESC, id DESC
+     LIMIT $1 OFFSET $2`,
+    [limit, offset],
+  );
+  return rows;
+}
+
+export async function countTickets(pool: Pool): Promise<number> {
+  // PostgreSQL counts in bigint, which pg returns as text.
+  const { rows } = await pool.query<{ total: string }>(
+    "SELECT count(*) AS total FROM tickets",
+  );
+  return Number(rows[0]!.total);
+}

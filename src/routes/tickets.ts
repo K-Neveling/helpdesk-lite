@@ -4,9 +4,10 @@ import type { Clock } from "../clock.ts";
 import {
   createTicket,
   getTicket,
+  listTickets,
   type NewTicket,
 } from "../services/tickets.ts";
-import { ID_PARAMS, requiredText } from "../validation.ts";
+import { ID_PARAMS, PAGE_PARAMS, requiredText } from "../validation.ts";
 
 const NEW_TICKET_SCHEMA = {
   type: "object",
@@ -24,6 +25,12 @@ const NEW_TICKET_SCHEMA = {
   },
 };
 
+const LIST_TICKETS_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: PAGE_PARAMS,
+};
+
 export function ticketRoutes(
   app: FastifyInstance,
   pool: Pool,
@@ -39,6 +46,17 @@ export function ticketRoutes(
         .header("location", `/tickets/${ticket.id}`)
         .send(ticket);
     },
+  );
+
+  app.get<{ Querystring: { page: string; pageSize: string } }>(
+    "/tickets",
+    { schema: { querystring: LIST_TICKETS_SCHEMA } },
+    async (request) =>
+      listTickets(
+        pool,
+        Number(request.query.page),
+        Number(request.query.pageSize),
+      ),
   );
 
   app.get<{ Params: { id: string } }>(
