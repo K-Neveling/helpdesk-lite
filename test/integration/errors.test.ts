@@ -3,6 +3,7 @@ import { expect, onTestFinished, test } from "vitest";
 import { buildApp } from "../../src/app.ts";
 import { createPool } from "../../src/db/pool.ts";
 import { ApiError } from "../../src/errors.ts";
+import { ID_PARAMS } from "../../src/validation.ts";
 import { expectErrorShape, injectChecked } from "./helpers/contract.ts";
 
 const WIDGET_BODY = {
@@ -27,12 +28,12 @@ function startApp(options: FastifyServerOptions = {}): FastifyInstance {
   );
   onTestFinished(() => app.close());
   app.post(
-    "/widgets/:id",
+    "/widgets/:number",
     {
       schema: {
         params: {
           type: "object",
-          properties: { id: { type: "integer", minimum: 1 } },
+          properties: { number: { type: "integer", minimum: 1 } },
         },
         querystring: {
           type: "object",
@@ -143,7 +144,7 @@ test("path and query values are converted", async () => {
 
   expect(response.statusCode).toBe(200);
   expect(response.json()).toEqual({
-    params: { id: 7 },
+    params: { number: 7 },
     query: { page: 2 },
     body: VALID_WIDGET,
   });
@@ -193,7 +194,7 @@ test("reports path, query and body problems together", async () => {
   );
 
   expectProblems(response, [
-    ["id", "must be an integer"],
+    ["number", "must be an integer"],
     ["page", "must be an integer"],
     ["x", "not recognised. Allowed parameters: page, sort"],
     ["name", "must not be blank"],
@@ -205,7 +206,7 @@ test("malformed JSON is reported with path and query problems", async () => {
 
   expectProblems(response, [
     ["body", "must be valid JSON"],
-    ["id", "must be at least 1"],
+    ["number", "must be at least 1"],
     ["x", "not recognised. Allowed parameters: page, sort"],
   ]);
 });
@@ -344,6 +345,49 @@ test.each(["querystring", "body"])(
     ).toThrow(message);
   },
 );
+
+test.each([
+  ["no schema", "/things/:id", undefined],
+  ["a copy of ID_PARAMS", "/things/:id", { params: { ...ID_PARAMS } }],
+  ["a nested path", "/things/:id/parts", undefined],
+  ["a pattern on the id", "/things/:id(^\\d+$)", undefined],
+])(
+  "a route with an :id that doesn't use ID_PARAMS can't be registered: %s",
+  (_name, url, schema) => {
+    const app = startApp();
+
+    expect(() => app.get(url, { schema }, async () => ({}))).toThrow(
+      `GET ${url}: the params schema must be ID_PARAMS.`,
+    );
+  },
+);
+
+test("a prefixed route with an :id that doesn't use ID_PARAMS can't be registered", async () => {
+  const app = startApp();
+  app.register(
+    async (things) => {
+      things.get("/parts", async () => ({}));
+    },
+    { prefix: "/things/:id" },
+  );
+
+  const start = async () => {
+    await app.ready();
+  };
+  await expect(start()).rejects.toThrow(
+    "GET /things/:id/parts: the params schema must be ID_PARAMS.",
+  );
+});
+
+test("a route with an :id that uses ID_PARAMS can be registered", async () => {
+  const app = startApp();
+  app.get("/things/:id", { schema: { params: ID_PARAMS } }, async () => ({}));
+  // Only a parameter called exactly "id" is checked.
+  app.get("/others/:idea", async () => ({}));
+
+  expect((await app.inject("/things/5")).statusCode).toBe(200);
+  expect((await app.inject("/others/5")).statusCode).toBe(200);
+});
 
 test.each([
   ["NOT_FOUND", 404],
