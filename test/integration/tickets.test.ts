@@ -232,3 +232,24 @@ test.each([
     ],
   ]);
 });
+
+test.each([
+  ["title", 5],
+  ["title", null],
+  ["description", 5],
+  ["description", null],
+])("rejects %s when it isn't text: %j", async (field, value) => {
+  await expectRejected({ ...VALID_TICKET, [field]: value }, [
+    [field, "must be a string"],
+  ]);
+});
+
+test("gives each ticket its own Location", async () => {
+  const { postTicket } = await startApp();
+  const first = await postTicket(VALID_TICKET);
+
+  const second = await postTicket(VALID_TICKET);
+
+  expect(second.headers.location).toBe(`/tickets/${second.json().id}`);
+  expect(second.headers.location).not.toBe(first.headers.location);
+});
