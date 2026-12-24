@@ -40,6 +40,9 @@ export function requiredText(maxLength?: number) {
 // PostgreSQL's integer limit
 const MAX_INTEGER = 2_147_483_647;
 
+const isWholeNumber = (text: string, max: number) =>
+  /^[1-9][0-9]*$/.test(text) && Number(text) <= max;
+
 /** Formats for whole numbers in a path or query, with the highest allowed. */
 const WHOLE_NUMBER_FORMATS: Record<string, number> = {
   id: MAX_INTEGER,
@@ -50,9 +53,17 @@ const WHOLE_NUMBER_FORMATS: Record<string, number> = {
 for (const [name, max] of Object.entries(WHOLE_NUMBER_FORMATS)) {
   textAjv.addFormat(name, {
     type: "string",
-    validate: (text) => /^[1-9][0-9]*$/.test(text) && Number(text) <= max,
+    validate: (text) => isWholeNumber(text, max),
   });
 }
+
+/** An id, or "none" to find records without one. */
+const ID_OR_NONE_FORMAT = "id-or-none";
+
+textAjv.addFormat(ID_OR_NONE_FORMAT, {
+  type: "string",
+  validate: (text) => text === "none" || isWholeNumber(text, MAX_INTEGER),
+});
 
 /**
  * The params schema for every route with an `:id`. The id stays text, so the
@@ -177,6 +188,9 @@ function explain({ keyword, params, schema, message }: ErrorObject): string {
     case "enum":
       return `must be one of: ${params.allowedValues.join(", ")}`;
     case "format": {
+      if (params.format === ID_OR_NONE_FORMAT) {
+        return `must be a whole number from 1 to ${MAX_INTEGER}, or none`;
+      }
       const max = WHOLE_NUMBER_FORMATS[params.format];
       return max === undefined
         ? `must be a valid ${params.format}`
